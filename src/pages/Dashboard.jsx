@@ -155,7 +155,7 @@ const Dashboard = () => {
     <div className="dashboard page-container">
       
       {/* ── Top Bar & Quick Actions ── */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '24px', marginBottom: '32px' }}>
         <div>
           <h1 className="page-title">Overview</h1>
           <p className="page-subtitle">Premium Trading Hub</p>
@@ -180,7 +180,7 @@ const Dashboard = () => {
         <div className={`dashboard-content ${isAnimating ? 'fade-transition' : ''}`}>
           
           {/* ── Account Switcher ── */}
-          <div className="account-switcher" style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '16px', background: 'var(--bg-panel)', padding: '12px 16px', borderRadius: '12px', border: '1px solid var(--border-color)', width: 'fit-content' }}>
+          <div className="account-switcher-container">
             {accounts.length > 1 && <button className="btn-icon" onClick={handlePrevAccount}><ChevronLeft size={18}/></button>}
             <div style={{ position: 'relative' }}>
               <select 
@@ -216,7 +216,7 @@ const Dashboard = () => {
               </div>
 
               <div className="hero-progress-wrap">
-                <div className="hero-progress-labels" style={{ marginBottom: '6px' }}>
+                <div className="hero-progress-labels">
                   <span>Target Progress ({heroMetrics.targetPct}%)</span>
                   <span style={{ color: '#fff', fontWeight: 600 }}>{heroMetrics.targetProgressPct.toFixed(1)}%</span>
                 </div>
@@ -396,7 +396,7 @@ const Dashboard = () => {
                   <span className="ai-stat-label">Best Strategy</span>
                   <span className="ai-stat-val text-profit">{aiInsights.bestStrategy}</span>
                 </div>
-                <div className="ai-stat-row" style={{ marginTop: '12px' }}>
+                <div className="ai-stat-row">
                   <span className="ai-stat-label">Best Session</span>
                   <span className="ai-stat-val">{aiInsights.bestSession}</span>
                 </div>
@@ -437,21 +437,21 @@ const Dashboard = () => {
                       const pnl = Number(trade.pnl) || 0;
                       return (
                         <tr key={trade.id}>
-                          <td style={{ fontWeight: 600, color: '#fff' }}>{trade.pair}</td>
-                          <td>
+                          <td data-label="Pair" style={{ fontWeight: 600, color: '#fff' }}>{trade.pair}</td>
+                          <td data-label="Direction">
                             <span className={`badge ${trade.type === 'Buy' || trade.type === 'Long' ? 'badge-long' : 'badge-short'}`}>
                               {trade.type}
                             </span>
                           </td>
-                          <td>
+                          <td data-label="Session & Strategy">
                             <div style={{ color: '#fff', fontSize: '13px' }}>{trade.strategy || '—'}</div>
                             <div style={{ color: 'var(--text-secondary)', fontSize: '11px' }}>{trade.session || '—'}</div>
                           </td>
-                          <td style={{ color: 'var(--text-secondary)' }}>{trade.rr ? `1:${trade.rr}` : '—'}</td>
-                          <td className={pnl >= 0 ? 'text-profit' : 'text-loss'} style={{ fontWeight: 600 }}>
+                          <td data-label="RR" style={{ color: 'var(--text-secondary)' }}>{trade.rr ? `1:${trade.rr}` : '—'}</td>
+                          <td data-label="P&L" className={pnl >= 0 ? 'text-profit' : 'text-loss'} style={{ fontWeight: 600 }}>
                             {fmtPnl(pnl)}
                           </td>
-                          <td style={{ textAlign: 'right', color: 'var(--text-secondary)', fontSize: '12px' }}>
+                          <td data-label="Date" style={{ textAlign: 'right', color: 'var(--text-secondary)', fontSize: '12px' }}>
                             {trade.date}
                           </td>
                         </tr>

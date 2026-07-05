@@ -1,14 +1,14 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
-import { LayoutDashboard, PlusCircle, History, CalendarDays, BarChart2 } from 'lucide-react';
+import { LayoutDashboard, PlusCircle, History, ShieldCheck, BarChart2 } from 'lucide-react';
 import './Navigation.css';
 
 const navItems = [
   { path: '/dashboard', label: 'Dash',     icon: LayoutDashboard },
   { path: '/history',   label: 'History',  icon: History },
   { path: '/add-trade', label: 'Add',      icon: PlusCircle, isMain: true },
-  { path: '/calendar',  label: 'Calendar', icon: CalendarDays },
   { path: '/analytics', label: 'Stats',    icon: BarChart2 },
+  { path: '/funded',    label: 'Accounts', icon: ShieldCheck },
 ];
 
 const BottomNav = () => (

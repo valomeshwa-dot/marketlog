@@ -7,7 +7,8 @@
   flex-direction: column;
   height: 100%;
   flex-shrink: 0;
-  z-index: 10;
+  z-index: 1000;
+  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .sidebar-header {
@@ -27,6 +28,16 @@
   font-weight: 700;
   color: #fff;
   letter-spacing: -0.5px;
+}
+
+.close-sidebar-btn {
+  display: none;
+  margin-left: auto;
+  color: var(--text-secondary);
+  background: none;
+  border: none;
+  padding: 8px;
+  cursor: pointer;
 }
 
 .sidebar-nav {
@@ -50,6 +61,7 @@
   color: var(--text-secondary);
   font-weight: 500;
   transition: all 0.2s ease;
+  min-height: 48px;
 }
 
 .nav-link:hover {
@@ -106,8 +118,36 @@
   font-size: 12px;
 }
 
+/* Hamburger Menu & Backdrop (Tablet) */
+.hamburger-btn {
+  display: none;
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  z-index: 900;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  width: 48px;
+  height: 48px;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-primary);
+  box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+}
+
+.sidebar-backdrop {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.6);
+  z-index: 999;
+  backdrop-filter: blur(4px);
+}
+
 /* Bottom Navigation */
 .bottom-nav {
+  display: none;
   position: fixed;
   bottom: 0;
   left: 0;
@@ -115,7 +155,8 @@
   height: var(--bottom-nav-height);
   background-color: var(--bg-panel);
   border-top: 1px solid var(--border-color);
-  z-index: 100;
+  z-index: 1000;
+  padding-bottom: env(safe-area-inset-bottom);
 }
 
 .bottom-nav ul {
@@ -141,6 +182,9 @@
   font-size: 10px;
   font-weight: 500;
   transition: color 0.2s;
+  min-height: 48px;
+  justify-content: center;
+  width: 100%;
 }
 
 .bottom-nav-link.active {
@@ -148,7 +192,7 @@
 }
 
 .main-nav-item {
-  transform: translateY(-20px);
+  transform: translateY(-24px);
 }
 
 .main-btn {
@@ -160,5 +204,46 @@
   align-items: center;
   justify-content: center;
   color: #fff !important;
-  box-shadow: 0 4px 12px rgba(41, 98, 255, 0.4);
+  box-shadow: 0 8px 24px rgba(41, 98, 255, 0.4);
+}
+
+/* Responsive Rules */
+
+/* Tablet: Hamburger Menu (1024px and below) */
+@media (max-width: 1024px) {
+  .hamburger-btn {
+    display: flex;
+  }
+  
+  .sidebar {
+    position: fixed;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    transform: translateX(-100%);
+    box-shadow: 4px 0 24px rgba(0,0,0,0.5);
+  }
+
+  .sidebar.open {
+    transform: translateX(0);
+  }
+
+  .sidebar-backdrop {
+    display: block;
+  }
+
+  .close-sidebar-btn {
+    display: block;
+  }
+}
+
+/* Mobile: Bottom Nav (768px and below) */
+@media (max-width: 768px) {
+  .hamburger-btn {
+    display: none; /* Hide on mobile because we use Bottom Nav */
+  }
+
+  .bottom-nav {
+    display: block;
+  }
 }

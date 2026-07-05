@@ -523,7 +523,7 @@ const AddTrade = () => {
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '16px' }}>
+          <div className="calc-display-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '16px' }}>
             <div className="calc-display">
               <span className="calc-label">Calculated RR</span>
               <span className="calc-val">{formData.rr ? `1:${formData.rr}` : '—'}</span>
@@ -591,13 +591,13 @@ const AddTrade = () => {
 
       {/* ── Sticky Save Bar ── */}
       <div className="save-action-bar">
-        <div>
+        <div className="save-action-details">
           <div style={{ fontWeight: 600, color: '#fff' }}>{formData.pair || 'New Trade'}</div>
           <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
             {formData.type} • {formData.result} • P&L: {formData.pnl ? `$${formData.pnl}` : '—'}
           </div>
         </div>
-        <div style={{ display: 'flex', gap: '12px' }}>
+        <div className="save-action-buttons">
           <button type="button" className="btn btn-secondary" onClick={() => navigate('/history')}>Cancel</button>
           <button type="button" className="btn btn-primary" style={{ minWidth: '140px', justifyContent: 'center' }} onClick={handleSubmit} disabled={loading}>
             {loading ? 'Saving...' : 'Save Trade'}

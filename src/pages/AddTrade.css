@@ -233,6 +233,16 @@
   box-shadow: 0 -10px 40px rgba(0,0,0,0.4);
 }
 
+.save-action-details {
+  display: flex;
+  flex-direction: column;
+}
+
+.save-action-buttons {
+  display: flex;
+  gap: 12px;
+}
+
 /* ── Searchable Dropdown ── */
 .search-dropdown {
   position: absolute;
@@ -433,19 +443,46 @@
 }
 
 @media (max-width: 768px) {
+  .add-trade-container .form-row {
+    flex-direction: column !important;
+    gap: 16px !important;
+    margin-bottom: 16px !important;
+  }
+  
   .premium-card {
-    padding: 20px;
+    padding: 24px 16px;
   }
+  
   .save-action-bar {
-    bottom: 16px;
-    padding: 12px;
+    position: fixed;
+    bottom: calc(var(--bottom-nav-height) + 16px);
+    left: 16px;
+    right: 16px;
+    padding: 16px;
     flex-direction: column;
-    gap: 12px;
+    gap: 16px;
+    align-items: stretch;
+    border-radius: 16px;
   }
-  .save-action-bar button {
+  
+  .save-action-details {
+    text-align: center;
+  }
+
+  .save-action-buttons {
+    flex-direction: column;
     width: 100%;
   }
+
+  .save-action-buttons button {
+    width: 100%;
+  }
+
   .acc-summary-grid {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: 1fr;
+  }
+
+  .calc-display-grid {
+    grid-template-columns: 1fr !important;
   }
 }

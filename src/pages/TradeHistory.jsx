@@ -188,10 +188,17 @@ const TradeHistory = () => {
       </div>
 
       <div className="mobile-cards">
-        {filteredTrades.map(t => (
-           <div key={t.id} className="mobile-card" onClick={() => toggleRow(t.id)}>
+        {filteredTrades.map(t => {
+          const isExp = expandedRow === t.id;
+          const acc = accounts.find(a => a.id === t.funded_account_id);
+          return (
+            <div key={t.id} className="mobile-card" onClick={() => toggleRow(t.id)}>
               <div className="mc-top">
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}><span style={{ fontSize: '16px' }}>{SYMBOL_MAP[t.pair]}</span><span style={{ fontWeight: 700, color: '#fff' }}>{t.pair}</span></div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <span style={{ fontSize: '16px' }}>{SYMBOL_MAP[t.pair]}</span>
+                  <span style={{ fontWeight: 700, color: '#fff' }}>{t.pair}</span>
+                  <div className={`direction-pill ${t.type?.toLowerCase()}`} style={{ fontSize: '10px', padding: '2px 8px' }}>{t.type}</div>
+                </div>
                 <span className={`result-chip ${t.result?.toLowerCase()}`}>{t.result}</span>
               </div>
               <div className="mc-body">
@@ -199,8 +206,44 @@ const TradeHistory = () => {
                 <div className="mc-item"><span className="mc-label">P&L</span><span className={`mc-val ${t.pnl>0?'text-profit':t.pnl<0?'text-loss':''}`}>{t.pnl ? fmtPnl(t.pnl) : '—'}</span></div>
                 <div className="mc-item"><span className="mc-label">RR</span><span className="mc-val">{t.rr ? `+${t.rr}R` : '—'}</span></div>
               </div>
-           </div>
-        ))}
+              
+              {isExp && (
+                <div className="mc-expanded" onClick={e => e.stopPropagation()}>
+                  <div className="mc-expanded-grid">
+                    <div className="mc-item"><span className="mc-label">Account</span><span className="mc-val">{acc ? acc.account_name : 'Personal'}</span></div>
+                    <div className="mc-item"><span className="mc-label">Session / Strategy</span><span className="mc-val">{t.session || '—'} / {t.strategy || '—'}</span></div>
+                    <div className="mc-item"><span className="mc-label">Entry Price</span><span className="mc-val">{t.entry || '—'}</span></div>
+                    <div className="mc-item"><span className="mc-label">Exit Price</span><span className="mc-val">{t.result === 'Win' ? t.take_profit : t.result === 'Loss' ? t.stop_loss : '—'}</span></div>
+                  </div>
+
+                  <div className="expand-section">
+                    <div className="expand-title">Journal Notes</div>
+                    <p style={{ color: 'var(--text-secondary)', fontSize: '13px', whiteSpace: 'pre-wrap' }}>{t.notes || 'No notes.'}</p>
+                  </div>
+
+                  <div className="expand-section">
+                    <div className="expand-title">AI Review</div>
+                    {t.ai_review ? (
+                      <div className="ai-box">
+                        <div className="ai-box-header"><span style={{ color: '#fff', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '6px' }}><Sparkles size={14} color="var(--accent-primary)"/> Analysis</span><div className="ai-scores"><span className="ai-score-chip">Conf: <strong>{t.ai_review.confidence_score}/10</strong></span><span className="ai-score-chip">Disc: <strong>{t.ai_review.discipline_score}/10</strong></span></div></div>
+                        <div className="c-stack" style={{ gap: '12px' }}>
+                          {t.ai_review.what_went_well && <div><div className="ai-section-title" style={{ color: 'var(--trade-profit)' }}>Strengths</div><div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>{t.ai_review.what_went_well}</div></div>}
+                          {t.ai_review.mistakes && <div><div className="ai-section-title" style={{ color: 'var(--trade-loss)' }}>Mistakes</div><div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>{t.ai_review.mistakes}</div></div>}
+                          {t.ai_review.suggestions && <div><div className="ai-section-title" style={{ color: 'var(--accent-primary)' }}>Suggestions</div><div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>{t.ai_review.suggestions}</div></div>}
+                        </div>
+                      </div>
+                    ) : <div style={{ padding: '12px', background: 'rgba(0,0,0,0.2)', borderRadius: '8px', color: 'var(--text-secondary)', fontSize: '13px' }}>No AI Review generated.</div>}
+                  </div>
+
+                  <div className="expand-row-actions" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr' }}>
+                    <button className="filter-btn" onClick={() => setEditingTrade(t)} style={{ background: 'var(--accent-primary)', color: '#fff', borderColor: 'transparent', justifyContent: 'center' }}><Edit2 size={14}/> Edit</button>
+                    <button className="filter-btn" onClick={() => deleteTrade(t.id)} style={{ color: 'var(--trade-loss)', justifyContent: 'center' }}><Trash2 size={14}/> Delete</button>
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })}
       </div>
 
       {editingTrade && <EditTradeModal trade={editingTrade} onClose={() => setEditingTrade(null)} />}
