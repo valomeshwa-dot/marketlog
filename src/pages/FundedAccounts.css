@@ -1,0 +1,272 @@
+/* FundedAccounts.css */
+
+.accounts-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(480px, 1fr));
+  gap: 20px;
+}
+
+/* ── Account Card ── */
+.account-card {
+  background-color: var(--bg-panel);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  transition: border-color 0.2s;
+}
+
+.account-card:hover {
+  border-color: var(--border-color-light);
+}
+
+.account-card.card-failed {
+  border-color: rgba(242, 54, 69, 0.3);
+  background-color: rgba(242, 54, 69, 0.03);
+}
+
+.card-top-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.card-account-name {
+  font-size: 18px;
+  font-weight: 700;
+  color: #fff;
+  margin-bottom: 4px;
+}
+
+.card-broker {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.card-badges {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+/* Status badges */
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.status-active { background: rgba(41, 98, 255, 0.15); color: var(--accent-primary); }
+.status-passed { background: rgba(8, 153, 129, 0.15); color: var(--trade-profit); }
+.status-failed { background: rgba(242, 54, 69, 0.15); color: var(--trade-loss); }
+
+.phase-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  background: rgba(140, 82, 255, 0.15);
+  color: #8c52ff;
+}
+
+/* Balance Row */
+.card-balance-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  background: var(--bg-base);
+  border-radius: 8px;
+  padding: 16px;
+}
+
+.balance-block {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.balance-label {
+  font-size: 11px;
+  color: var(--text-secondary);
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.balance-value {
+  font-size: 16px;
+  font-weight: 700;
+  color: #fff;
+}
+
+/* Progress Bars */
+.card-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.metric-bar-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.metric-bar-labels {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.metric-bar-label {
+  font-size: 12px;
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.metric-bar-value {
+  font-size: 12px;
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
+.metric-bar-bg {
+  width: 100%;
+  height: 8px;
+  background: var(--bg-base);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.metric-bar-fill {
+  height: 100%;
+  border-radius: 4px;
+  transition: width 0.4s ease;
+}
+
+.bar-profit   { background: linear-gradient(90deg, #089981, #00e5b0); }
+.bar-drawdown { background: linear-gradient(90deg, #f2a336, #f23645); }
+.bar-accent   { background: linear-gradient(90deg, #2962ff, #7c4dff); }
+.bar-danger   { background: var(--trade-loss) !important; }
+
+/* Detail Grid */
+.card-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  border-top: 1px solid var(--border-color);
+  padding-top: 16px;
+}
+
+.detail-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.detail-label {
+  font-size: 11px;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.detail-value {
+  font-size: 14px;
+  font-weight: 600;
+  color: #fff;
+}
+
+/* Card Actions */
+.card-actions {
+  display: flex;
+  gap: 10px;
+  border-top: 1px solid var(--border-color);
+  padding-top: 16px;
+}
+
+/* Empty state */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 80px 24px;
+  text-align: center;
+  background: var(--bg-panel);
+  border: 1px dashed var(--border-color-light);
+  border-radius: 12px;
+}
+
+.empty-state h3 {
+  color: #fff;
+  font-size: 20px;
+}
+
+.empty-state p {
+  color: var(--text-secondary);
+  font-size: 14px;
+  max-width: 340px;
+}
+
+/* Modal */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.75);
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.modal-box {
+  background: var(--bg-panel);
+  border: 1px solid var(--border-color-light);
+  border-radius: 12px;
+  padding: 28px;
+  width: 100%;
+  max-width: 580px;
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+.modal-form {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .accounts-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .card-balance-row {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .card-detail-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}

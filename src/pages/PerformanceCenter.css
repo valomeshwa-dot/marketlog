@@ -1,0 +1,243 @@
+/* PerformanceCenter.css */
+
+.pc-container {
+  max-width: 1440px;
+  margin: 0 auto;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.pc-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  margin-bottom: 8px;
+}
+
+.pc-grid {
+  display: grid;
+  grid-template-columns: 1fr 350px;
+  gap: 24px;
+}
+
+.pc-main-col {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.pc-side-col {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+/* ── KPI Strip ── */
+.pc-kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 16px;
+}
+
+.pc-kpi-card {
+  background: var(--bg-panel);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pc-kpi-label {
+  font-size: 11px;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.pc-kpi-val {
+  font-size: 20px;
+  font-weight: 700;
+  color: #fff;
+}
+
+/* ── Panels ── */
+.pc-panel {
+  background: var(--bg-panel);
+  border: 1px solid var(--border-color);
+  border-radius: 16px;
+  padding: 24px;
+}
+
+.pc-panel-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: #fff;
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ── Progress Bars ── */
+.pc-progress-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+
+.pc-progress-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+}
+
+.pc-progress-bar-bg {
+  width: 100%;
+  height: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.pc-progress-bar-fill {
+  height: 100%;
+  border-radius: 4px;
+  transition: width 0.5s ease;
+}
+
+/* ── Checklist ── */
+.pc-check-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  cursor: pointer;
+}
+
+.pc-check-item:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.pc-checkbox {
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--border-color);
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s;
+  color: transparent;
+}
+
+.pc-check-item.checked .pc-checkbox {
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+  color: #fff;
+}
+
+.pc-check-item.checked .pc-check-label {
+  color: var(--text-secondary);
+  text-decoration: line-through;
+}
+
+.pc-check-label {
+  font-size: 13px;
+  color: #fff;
+  transition: color 0.2s;
+}
+
+/* ── Quick Actions ── */
+.pc-quick-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.pc-quick-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 16px;
+  background: var(--bg-base);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.pc-quick-btn:hover {
+  background: rgba(41, 98, 255, 0.05);
+  border-color: rgba(41, 98, 255, 0.3);
+  color: var(--accent-primary);
+  transform: translateY(-2px);
+}
+
+.pc-quick-btn svg {
+  color: inherit;
+}
+
+/* ── Recent Trades ── */
+.pc-trade-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px;
+  background: var(--bg-base);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  margin-bottom: 8px;
+  transition: border-color 0.2s;
+  cursor: pointer;
+}
+
+.pc-trade-row:hover {
+  border-color: var(--accent-primary);
+}
+
+.pc-trade-row:last-child {
+  margin-bottom: 0;
+}
+
+/* ── AI Coach ── */
+.pc-ai-insight {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px;
+  background: rgba(255, 255, 255, 0.02);
+  border-radius: 8px;
+  margin-bottom: 12px;
+}
+
+.pc-ai-insight:last-child {
+  margin-bottom: 0;
+}
+
+.pc-ai-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.pc-ai-val {
+  font-size: 13px;
+  color: #fff;
+  line-height: 1.4;
+}
+
+@media (max-width: 1024px) {
+  .pc-grid {
+    grid-template-columns: 1fr;
+  }
+}

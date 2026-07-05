@@ -1,0 +1,318 @@
+/* CalendarPage.css */
+
+/* ── Controls ── */
+.cal-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.cal-month-label {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.cal-month-label h2 {
+  font-size: 22px;
+  font-weight: 700;
+  color: #fff;
+  letter-spacing: -0.3px;
+}
+
+.cal-nav-btn {
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  color: var(--text-secondary);
+  background: var(--bg-panel);
+  border: 1px solid var(--border-color);
+  transition: all 0.2s;
+}
+
+.cal-nav-btn:hover {
+  background: var(--bg-panel-hover);
+  color: #fff;
+}
+
+.cal-today-btn {
+  padding: 4px 14px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent-primary);
+  background: rgba(41, 98, 255, 0.1);
+  border: 1px solid rgba(41, 98, 255, 0.2);
+  transition: all 0.2s;
+}
+
+.cal-today-btn:hover {
+  background: rgba(41, 98, 255, 0.2);
+}
+
+/* ── Summary strip ── */
+.cal-summary-strip {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.cal-summary-item {
+  background: var(--bg-panel);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  padding: 14px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cal-summary-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.cal-summary-value {
+  font-size: 20px;
+  font-weight: 700;
+  color: #fff;
+}
+
+/* ── Grid wrapper ── */
+.cal-grid-wrap {
+  padding: 16px;
+}
+
+.cal-weekday-row {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.cal-weekday {
+  text-align: center;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  padding: 6px 0;
+}
+
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+}
+
+/* ── Day cell ── */
+.cal-cell {
+  min-height: 80px;
+  border-radius: 8px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid transparent;
+  transition: all 0.2s;
+}
+
+.cal-cell-empty {
+  background: transparent;
+}
+
+.cal-cell-active {
+  cursor: pointer;
+}
+
+.cal-cell-active:hover {
+  border-color: var(--border-color-light);
+  background: rgba(255, 255, 255, 0.04);
+  transform: translateY(-1px);
+}
+
+/* Color-coded left border */
+.cal-cell.day-profit {
+  border-left: 3px solid var(--trade-profit);
+  background: rgba(8, 153, 129, 0.06);
+}
+
+.cal-cell.day-loss {
+  border-left: 3px solid var(--trade-loss);
+  background: rgba(242, 54, 69, 0.06);
+}
+
+.cal-cell.day-breakeven {
+  border-left: 3px solid var(--text-secondary);
+  background: rgba(120, 123, 134, 0.06);
+}
+
+.cal-day-num {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.cal-day-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: auto;
+}
+
+.cal-trade-count {
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.cal-day-pnl {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* ── Drawer ── */
+.drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.7);
+  z-index: 200;
+  display: flex;
+  justify-content: flex-end;
+  animation: fadeIn 0.15s ease;
+}
+
+.drawer-panel {
+  width: 100%;
+  max-width: 440px;
+  height: 100%;
+  background: var(--bg-panel);
+  border-left: 1px solid var(--border-color-light);
+  overflow-y: auto;
+  padding: 28px;
+  animation: slideIn 0.2s ease;
+  display: flex;
+  flex-direction: column;
+}
+
+@keyframes fadeIn { from { opacity: 0 } to { opacity: 1 } }
+@keyframes slideIn { from { transform: translateX(30px); opacity: 0 } to { transform: translateX(0); opacity: 1 } }
+
+.drawer-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 24px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.drawer-title {
+  font-size: 20px;
+  font-weight: 700;
+  color: #fff;
+  margin-bottom: 4px;
+}
+
+.drawer-subtitle {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.drawer-trades {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  flex: 1;
+}
+
+.drawer-trade-card {
+  background: var(--bg-base);
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.drawer-trade-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.drawer-pair {
+  font-size: 16px;
+  font-weight: 700;
+  color: #fff;
+}
+
+.drawer-trade-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.drawer-label {
+  display: block;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  margin-bottom: 2px;
+}
+
+.drawer-val {
+  font-size: 13px;
+  font-weight: 600;
+  color: #fff;
+}
+
+.drawer-notes {
+  font-size: 12px;
+  color: var(--text-secondary);
+  line-height: 1.5;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-color);
+  font-style: italic;
+}
+
+/* ── Responsive ── */
+@media (max-width: 768px) {
+  .cal-summary-strip {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .cal-cell {
+    min-height: 56px;
+    padding: 6px;
+  }
+
+  .cal-day-num {
+    font-size: 11px;
+  }
+
+  .cal-trade-count {
+    display: none;
+  }
+
+  .cal-day-pnl {
+    font-size: 10px;
+  }
+
+  .drawer-panel {
+    max-width: 100%;
+  }
+}
