@@ -152,6 +152,38 @@ const AddTrade = () => {
     }
   }, [formData.risk_percent, formData.funded_account_id, accounts]);
 
+  // ── Auto P&L Calculation ──
+  useEffect(() => {
+    const { result, risk_amount, rr } = formData;
+    const risk = toNum(risk_amount);
+
+    if (result === 'Pending') {
+      setFormData(prev => ({ ...prev, pnl: '' }));
+      return;
+    }
+    if (result === 'Breakeven') {
+      setFormData(prev => ({ ...prev, pnl: '0' }));
+      return;
+    }
+    if (risk === null) {
+      setFormData(prev => ({ ...prev, pnl: '' }));
+      return;
+    }
+    if (result === 'Win') {
+      const rrVal = toNum(rr);
+      if (rrVal === null) {
+        setFormData(prev => ({ ...prev, pnl: '' }));
+        return;
+      }
+      setFormData(prev => ({ ...prev, pnl: (risk * rrVal).toFixed(2) }));
+      return;
+    }
+    if (result === 'Loss') {
+      setFormData(prev => ({ ...prev, pnl: (-Math.abs(risk)).toFixed(2) }));
+      return;
+    }
+  }, [formData.result, formData.risk_amount, formData.rr]);
+
   // ── Handlers ──
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -546,10 +578,36 @@ const AddTrade = () => {
               </select>
             </div>
             <div className="form-group flex-1">
-              <label className="form-label" style={{ fontSize: '12px' }}>Net P&L ($)</label>
-              <div className="custom-input-wrap">
+              <label className="form-label" style={{ fontSize: '12px' }}>Net P&L ($) <span style={{ color: 'var(--text-secondary)', fontWeight: 400, textTransform: 'none', letterSpacing: 0 }}>— auto</span></label>
+              <div className={`custom-input-wrap pnl-wrap ${
+                formData.result === 'Pending' ? '' :
+                formData.result === 'Breakeven' ? 'pnl-neutral' :
+                formData.result === 'Win' ? 'pnl-profit' : 'pnl-loss'
+              }`}>
                 <DollarSign className="custom-input-icon" size={16} />
-                <input type="number" step="any" name="pnl" value={formData.pnl} onChange={handleChange} className="custom-input" placeholder="+/- 0.00" />
+                <input
+                  type="text"
+                  readOnly
+                  className={`custom-input pnl-readonly ${
+                    formData.result === 'Pending' ? '' :
+                    formData.result === 'Breakeven' ? 'pnl-neutral-text' :
+                    formData.result === 'Win' ? 'pnl-profit-text' : 'pnl-loss-text'
+                  }`}
+                  value={
+                    formData.result === 'Pending'
+                      ? ''
+                      : formData.result === 'Win' && (toNum(formData.rr) === null || formData.rr === '')
+                        ? 'Enter RR'
+                        : formData.pnl === '' || formData.pnl === null
+                          ? '—'
+                          : formData.result === 'Breakeven'
+                            ? '+$0.00'
+                            : formData.result === 'Win'
+                              ? `+$${parseFloat(formData.pnl).toFixed(2)}`
+                              : `-$${Math.abs(parseFloat(formData.pnl)).toFixed(2)}`
+                  }
+                  placeholder="—"
+                />
               </div>
             </div>
           </div>
@@ -593,8 +651,38 @@ const AddTrade = () => {
       <div className="save-action-bar">
         <div className="save-action-details">
           <div style={{ fontWeight: 600, color: '#fff' }}>{formData.pair || 'New Trade'}</div>
-          <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
-            {formData.type} • {formData.result} • P&L: {formData.pnl ? `$${formData.pnl}` : '—'}
+          <div style={{ fontSize: '12px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <span style={{ color: 'var(--text-secondary)' }}>{formData.type.toUpperCase()}</span>
+            <span style={{ color: 'var(--text-secondary)' }}>•</span>
+            <span style={{
+              color:
+                formData.result === 'Win' ? 'var(--trade-profit)' :
+                formData.result === 'Loss' ? 'var(--trade-loss)' :
+                formData.result === 'Breakeven' ? '#a0aec0' :
+                'var(--text-secondary)'
+            }}>{formData.result.toUpperCase()}</span>
+            <span style={{ color: 'var(--text-secondary)' }}>•</span>
+            <span style={{
+              fontWeight: 700,
+              color:
+                formData.result === 'Win' ? 'var(--trade-profit)' :
+                formData.result === 'Loss' ? 'var(--trade-loss)' :
+                formData.result === 'Breakeven' ? '#a0aec0' :
+                'var(--text-secondary)'
+            }}>
+              {formData.result === 'Pending'
+                ? '—'
+                : formData.result === 'Win' && (toNum(formData.rr) === null || formData.rr === '')
+                  ? 'Enter RR'
+                  : formData.result === 'Breakeven'
+                    ? '+$0.00'
+                    : formData.pnl === '' || formData.pnl === null
+                      ? '—'
+                      : formData.result === 'Win'
+                        ? `+$${parseFloat(formData.pnl).toFixed(2)}`
+                        : `-$${Math.abs(parseFloat(formData.pnl)).toFixed(2)}`
+              }
+            </span>
           </div>
         </div>
         <div className="save-action-buttons">

@@ -1,5 +1,58 @@
 /* AddTrade.css */
 
+/* ── Auto P&L Read-Only Field ── */
+.pnl-readonly {
+  cursor: default !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.3px;
+  transition: color 0.25s ease, background 0.25s ease;
+}
+
+.pnl-profit-text {
+  color: var(--trade-profit) !important;
+}
+
+.pnl-loss-text {
+  color: var(--trade-loss) !important;
+}
+
+.pnl-neutral-text {
+  color: #a0aec0 !important;
+}
+
+.pnl-wrap {
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.pnl-wrap.pnl-profit {
+  border-radius: 10px;
+  box-shadow: 0 0 0 1px rgba(8, 153, 129, 0.35), 0 0 14px rgba(8, 153, 129, 0.1);
+}
+
+.pnl-wrap.pnl-profit .custom-input {
+  border-color: rgba(8, 153, 129, 0.5);
+  background: rgba(8, 153, 129, 0.05);
+}
+
+.pnl-wrap.pnl-loss {
+  border-radius: 10px;
+  box-shadow: 0 0 0 1px rgba(242, 54, 69, 0.35), 0 0 14px rgba(242, 54, 69, 0.1);
+}
+
+.pnl-wrap.pnl-loss .custom-input {
+  border-color: rgba(242, 54, 69, 0.5);
+  background: rgba(242, 54, 69, 0.05);
+}
+
+.pnl-wrap.pnl-neutral {
+  border-radius: 10px;
+}
+
+.pnl-wrap.pnl-neutral .custom-input {
+  border-color: rgba(160, 174, 192, 0.35);
+  color: #a0aec0;
+}
+
 .add-trade-container {
   max-width: 860px;
   margin: 0 auto;

@@ -179,7 +179,7 @@
   transition: border-color 0.2s;
 }
 .etm-screenshot:hover { border-color: var(--accent-primary); }
-.etm-img-empty { display: flex; flex-direction: column; alignItems: center; gap: 8px; color: var(--text-secondary); font-size: 12px; text-align: center; }
+.etm-img-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; color: var(--text-secondary); font-size: 12px; text-align: center; }
 .etm-img-wrap { width: 100%; height: 100%; position: relative; }
 .etm-img-wrap img { width: 100%; height: 100%; object-fit: cover; }
 .etm-img-del {
