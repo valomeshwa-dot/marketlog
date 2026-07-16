@@ -8,6 +8,7 @@ import {
   PlusCircle, BarChart2, Calculator, History, Sparkles, Briefcase, Calendar,
   ChevronDown, ChevronLeft, ChevronRight, Activity, Percent, Crosshair, AlertTriangle
 } from 'lucide-react';
+import AccountSelector from '../components/AccountSelector';
 import './PerformanceCenter.css';
 
 const fmt = (n, dec = 2) => Number(n || 0).toLocaleString(undefined, { minimumFractionDigits: dec, maximumFractionDigits: dec });
@@ -72,8 +73,15 @@ const PerformanceCenter = () => {
 
   // Account Navigation
   const handlePrevAccount = () => {
-    if (selectedAccountId === 'ALL') setSelectedAccountId(accounts[accounts.length - 1].id);
-    else {
+    if (selectedAccountId === 'ALL') {
+      setSelectedAccountId('personal');
+    } else if (selectedAccountId === 'personal') {
+      if (accounts.length > 0) {
+        setSelectedAccountId(accounts[accounts.length - 1].id);
+      } else {
+        setSelectedAccountId('ALL');
+      }
+    } else {
       const idx = accounts.findIndex(a => a.id === selectedAccountId);
       if (idx === 0) setSelectedAccountId('ALL');
       else setSelectedAccountId(accounts[idx - 1].id);
@@ -81,11 +89,21 @@ const PerformanceCenter = () => {
   };
 
   const handleNextAccount = () => {
-    if (selectedAccountId === 'ALL') setSelectedAccountId(accounts[0].id);
-    else {
+    if (selectedAccountId === 'ALL') {
+      if (accounts.length > 0) {
+        setSelectedAccountId(accounts[0].id);
+      } else {
+        setSelectedAccountId('personal');
+      }
+    } else {
       const idx = accounts.findIndex(a => a.id === selectedAccountId);
-      if (idx === accounts.length - 1) setSelectedAccountId('ALL');
-      else setSelectedAccountId(accounts[idx + 1].id);
+      if (idx === accounts.length - 1) {
+        setSelectedAccountId('personal');
+      } else if (selectedAccountId === 'personal') {
+        setSelectedAccountId('ALL');
+      } else {
+        setSelectedAccountId(accounts[idx + 1].id);
+      }
     }
   };
 
@@ -124,6 +142,25 @@ const PerformanceCenter = () => {
         maxLeft: sumMaxOverallAmt + sumCurrentOverallPnl,
         totalLimitDaily: sumMaxDailyAmt,
         totalLimitOverall: sumMaxOverallAmt
+      };
+    } else if (selectedAccountId === 'personal') {
+      accStats = {
+        name: 'Personal Portfolio',
+        broker: 'Self Funded',
+        platform: 'MetaTrader / Other',
+        phase: 'Personal',
+        status: 'Active',
+        startBal: 0,
+        balance: totalPnl,
+        equity: totalPnl,
+        net: totalPnl,
+        targetProgress: 0,
+        targetAmt: 0,
+        targetRemaining: 0,
+        dailyLeft: 0,
+        maxLeft: 0,
+        totalLimitDaily: 0,
+        totalLimitOverall: 0
       };
     } else {
       const a = accounts.find(acc => acc.id === selectedAccountId);
@@ -214,16 +251,13 @@ const PerformanceCenter = () => {
           {/* ── Account Switcher ── */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '16px', background: 'var(--bg-panel)', padding: '12px 16px', borderRadius: '12px', border: '1px solid var(--border-color)', width: 'fit-content' }}>
             {accounts.length > 1 && <button style={{ background: 'transparent', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer' }} onClick={handlePrevAccount}><ChevronLeft size={18}/></button>}
-            <div style={{ position: 'relative' }}>
-              <select 
-                value={selectedAccountId} 
-                onChange={e => setSelectedAccountId(e.target.value)}
-                style={{ appearance: 'none', background: 'transparent', border: 'none', color: '#fff', fontSize: '15px', fontWeight: 700, paddingRight: '24px', cursor: 'pointer', outline: 'none' }}
-              >
-                <option value="ALL">All Accounts (Combined)</option>
-                {accounts.map(a => <option key={a.id} value={a.id}>{a.account_name}</option>)}
-              </select>
-              <ChevronDown size={14} style={{ position: 'absolute', right: 0, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none', color: 'var(--text-secondary)' }}/>
+            <div style={{ position: 'relative', width: '280px' }}>
+              <AccountSelector
+                value={selectedAccountId}
+                onChange={setSelectedAccountId}
+                accounts={accounts}
+                includePersonal={true}
+              />
             </div>
             {accounts.length > 1 && <button style={{ background: 'transparent', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer' }} onClick={handleNextAccount}><ChevronRight size={18}/></button>}
           </div>

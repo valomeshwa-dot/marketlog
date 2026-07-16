@@ -1,4 +1,4 @@
-import React, { createContext, useState, useEffect, useContext } from 'react';
+import React, { createContext, useState, useEffect, useContext, useCallback } from 'react';
 import { supabase } from '../supabase';
 import { useAuth } from './AuthContext';
 
@@ -82,23 +82,85 @@ export const FundedAccountProvider = ({ children }) => {
     }
   };
 
-  // Called by TradeContext after a trade is added/deleted to sync P&L
-  const syncAccountPnl = async (accountId, overallPnlDelta, dailyPnlDelta) => {
-    const account = accounts.find((a) => a.id === accountId);
-    if (!account) return;
+  /**
+   * THE SINGLE SOURCE OF TRUTH RECALCULATION.
+   *
+   * Fetches every trade linked to `accountId` from Supabase, sums their
+   * `pnl` values to derive `current_overall_pnl` and `current_daily_pnl`,
+   * then writes those values back to the funded_accounts row and updates
+   * local React state — so every page re-renders instantly with correct data.
+   *
+   * Called after EVERY trade create / update / delete operation.
+   * Never manually increment or decrement — always recompute from scratch.
+   */
+  const recalcAccountFromTrades = useCallback(async (accountId) => {
+    if (!accountId || !user) return;
 
-    const newOverallPnl = (Number(account.current_overall_pnl) || 0) + overallPnlDelta;
-    const newDailyPnl = (Number(account.current_daily_pnl) || 0) + dailyPnlDelta;
+    try {
+      // 1. Fetch all trades for this funded account
+      const { data: trades, error: tradeErr } = await supabase
+        .from('trades')
+        .select('pnl, date')
+        .eq('funded_account_id', accountId)
+        .eq('user_id', user.id);
 
-    await updateAccount(accountId, {
-      current_overall_pnl: newOverallPnl,
-      current_daily_pnl: newDailyPnl,
-    });
-  };
+      if (tradeErr) throw tradeErr;
+
+      // 2. Compute overall P&L = sum of every trade's net P&L
+      let overallPnl = 0;
+      let dailyPnl = 0;
+      const todayStr = new Date().toISOString().slice(0, 10);
+
+      for (const t of trades || []) {
+        const pnl = Number(t.pnl) || 0;
+        overallPnl += pnl;
+
+        // current_daily_pnl = sum of pnl for trades on today's date
+        const dateStr = typeof t.date === 'string' ? t.date.slice(0, 10) : '';
+        if (dateStr === todayStr) {
+          dailyPnl += pnl;
+        }
+      }
+
+      // Round to 2 decimal places to avoid floating-point drift
+      overallPnl = parseFloat(overallPnl.toFixed(2));
+      dailyPnl = parseFloat(dailyPnl.toFixed(2));
+
+      // 3. Persist the recalculated values to Supabase
+      const { data: updated, error: updateErr } = await supabase
+        .from('funded_accounts')
+        .update({
+          current_overall_pnl: overallPnl,
+          current_daily_pnl: dailyPnl,
+        })
+        .eq('id', accountId)
+        .eq('user_id', user.id)
+        .select();
+
+      if (updateErr) throw updateErr;
+
+      // 4. Update local React state immediately — no page refresh needed
+      if (updated && updated[0]) {
+        setAccounts((prev) =>
+          prev.map((a) => (a.id === accountId ? updated[0] : a))
+        );
+      }
+    } catch (err) {
+      console.error('recalcAccountFromTrades error:', err.message);
+    }
+  }, [user]);
 
   return (
     <FundedAccountContext.Provider
-      value={{ accounts, loadingAccounts, fetchAccounts, addAccount, updateAccount, deleteAccount, syncAccountPnl }}
+      value={{
+        accounts,
+        loadingAccounts,
+        fetchAccounts,
+        addAccount,
+        updateAccount,
+        deleteAccount,
+        recalcAccountFromTrades,
+      }}
     >
       {children}
     </FundedAccountContext.Provider>

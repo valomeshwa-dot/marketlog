@@ -1,261 +1,649 @@
-import React, { useState, useEffect } from 'react';
-import { X, Save, Image as ImageIcon, Trash2, Tag, CheckCircle2 } from 'lucide-react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import {
+  X, Save, Trash2, CheckCircle2, TrendingUp, TrendingDown,
+  DollarSign, Calendar, Clock, Briefcase, Tag, Image as ImageIcon,
+  ChevronDown, UploadCloud, ZoomIn, RefreshCw
+} from 'lucide-react';
 import { useTrades } from '../contexts/TradeContext';
 import { useFundedAccounts } from '../contexts/FundedAccountContext';
 import './EditTradeModal.css';
 
+// ─── Constants ────────────────────────────────────────────────────────────────
 const TAGS = ['A+', 'FOMO', 'News', 'SMC', 'ICT', 'Liquidity Sweep', 'Breakout', 'Pullback', 'Overtrading', 'Revenge'];
-const PAIRS = ['EURUSD', 'GBPUSD', 'USDJPY', 'XAUUSD', 'BTCUSD', 'US100', 'US30'];
-const SESSIONS = ['London', 'New York', 'Asian', 'Sydney'];
-const STRATEGIES = ['Breakout', 'Reversal', 'Continuation', 'Scalp'];
+const SESSIONS = ['Tokyo', 'London', 'New York', 'Crypto'];
+const STRATEGIES = ['Breakout', 'Mean Reversion', 'Trend Following', 'Scalping', 'SMC', 'ICT', 'Reversal', 'Continuation'];
+const PAIRS = ['EURUSD', 'GBPUSD', 'USDJPY', 'XAUUSD', 'BTCUSD', 'US100', 'US30', 'AUDUSD', 'NZDUSD', 'USDCAD', 'USDCHF'];
 
+const toNum = (v) => {
+  if (v === '' || v == null) return null;
+  const n = parseFloat(v);
+  return isFinite(n) ? n : null;
+};
+
+const fmt = (n, d = 2) => Number(n || 0).toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d });
+
+// ─── EditTradeModal ───────────────────────────────────────────────────────────
 const EditTradeModal = ({ trade, onClose }) => {
   const { updateTrade, deleteTrade } = useTrades();
   const { accounts } = useFundedAccounts();
 
-  const [formData, setFormData] = useState({ ...trade });
-  const [status, setStatus] = useState('idle'); // idle, saving, success
+  const [form, setForm] = useState({ ...trade });
+  const [status, setStatus] = useState('idle'); // idle | saving | success | deleting
+  const [showAccDrop, setShowAccDrop] = useState(false);
+  const [dragOver, setDragOver] = useState(false);
+  const [imageViewOpen, setImageViewOpen] = useState(false);
 
-  // Auto-calculate RR
+  const fileInputRef = useRef(null);
+  const accDropRef = useRef(null);
+  const modalRef = useRef(null);
+
+  // ── Derived: auto-calculate RR ──
   useEffect(() => {
-    const en = Number(formData.entry);
-    const sl = Number(formData.stop_loss);
-    const tp = Number(formData.take_profit);
-    
+    const en = toNum(form.entry);
+    const sl = toNum(form.stop_loss);
+    const tp = toNum(form.take_profit);
     if (en && sl && tp && en !== sl) {
       const risk = Math.abs(en - sl);
       const reward = Math.abs(tp - en);
-      const rr = (reward / risk).toFixed(2);
-      setFormData(prev => ({ ...prev, rr }));
-    }
-  }, [formData.entry, formData.stop_loss, formData.take_profit]);
-
-  const handleChange = (field, val) => {
-    setFormData(prev => ({ ...prev, [field]: val }));
-  };
-
-  const handleTagToggle = (tag) => {
-    let currentNotes = formData.notes || '';
-    if (currentNotes.includes(`[${tag}]`)) {
-      currentNotes = currentNotes.replace(`[${tag}]`, '').trim();
-    } else {
-      currentNotes = `${currentNotes} [${tag}]`.trim();
-    }
-    handleChange('notes', currentNotes);
-  };
-
-  const handleImageUpload = (e) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => handleChange('screenshot_url', reader.result);
-      reader.readAsDataURL(file);
-    }
-  };
-
-  const handlePaste = (e) => {
-    const items = e.clipboardData.items;
-    for (let i = 0; i < items.length; i++) {
-      if (items[i].type.indexOf('image') !== -1) {
-        const file = items[i].getAsFile();
-        const reader = new FileReader();
-        reader.onloadend = () => handleChange('screenshot_url', reader.result);
-        reader.readAsDataURL(file);
+      if (risk > 0) {
+        setForm(p => ({ ...p, rr: (reward / risk).toFixed(2) }));
       }
     }
+  }, [form.entry, form.stop_loss, form.take_profit]);
+
+  // ── Derived: auto-calculate Net P&L ──
+  const calcPnl = (() => {
+    const risk = toNum(form.risk_amount);
+    const rrVal = toNum(form.rr);
+    const { result } = form;
+    if (result === 'Pending') return null;
+    if (result === 'Breakeven') return 0;
+    if (risk === null) return null;
+    if (result === 'Win') return rrVal === null ? null : parseFloat((risk * rrVal).toFixed(2));
+    if (result === 'Loss') return parseFloat((-Math.abs(risk)).toFixed(2));
+    return null;
+  })();
+
+  const pnlClass = calcPnl === null ? '' : calcPnl > 0 ? 'profit' : calcPnl < 0 ? 'loss' : 'neutral';
+  const pnlDisplay = (() => {
+    if (form.result === 'Pending') return '—';
+    if (form.result === 'Breakeven') return '+$0.00';
+    if (calcPnl === null) return '—';
+    return calcPnl >= 0 ? `+$${fmt(calcPnl)}` : `-$${fmt(Math.abs(calcPnl))}`;
+  })();
+
+  // ── Close dropdown on outside click ──
+  useEffect(() => {
+    const handler = (e) => {
+      if (accDropRef.current && !accDropRef.current.contains(e.target)) {
+        setShowAccDrop(false);
+      }
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, []);
+
+  // ── Paste image anywhere in modal ──
+  useEffect(() => {
+    const handler = (e) => {
+      for (const item of (e.clipboardData?.items || [])) {
+        if (item.type.startsWith('image/')) {
+          const file = item.getAsFile();
+          const reader = new FileReader();
+          reader.onloadend = () => setForm(p => ({ ...p, screenshot_url: reader.result }));
+          reader.readAsDataURL(file);
+        }
+      }
+    };
+    document.addEventListener('paste', handler);
+    return () => document.removeEventListener('paste', handler);
+  }, []);
+
+  // ── Keyboard: Escape to close ──
+  useEffect(() => {
+    const handler = (e) => { if (e.key === 'Escape') onClose(); };
+    document.addEventListener('keydown', handler);
+    return () => document.removeEventListener('keydown', handler);
+  }, [onClose]);
+
+  // ── Handlers ──
+  const set = (field, val) => setForm(p => ({ ...p, [field]: val }));
+
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+    set(name, value);
   };
 
+  const toggleTag = (tag) => {
+    const notes = form.notes || '';
+    if (notes.includes(`[${tag}]`)) {
+      set('notes', notes.replace(`[${tag}]`, '').trim());
+    } else {
+      set('notes', (notes + ` [${tag}]`).trim());
+    }
+  };
+
+  const handleImageFile = (file) => {
+    if (!file || !file.type.startsWith('image/')) return;
+    const reader = new FileReader();
+    reader.onloadend = () => setForm(p => ({ ...p, screenshot_url: reader.result }));
+    reader.readAsDataURL(file);
+  };
+
+  const handleDrop = useCallback((e) => {
+    e.preventDefault();
+    setDragOver(false);
+    const file = e.dataTransfer.files?.[0];
+    if (file) handleImageFile(file);
+  }, []);
+
+  // ── Save ──
   const handleSave = async () => {
     setStatus('saving');
-    // Sanitize payload for Supabase
-    const payload = { ...formData };
-    delete payload.ai_review; // Do not overwrite AI review directly, backend updates it
-    
+    const payload = { ...form };
+    // Always use auto-calculated P&L as the source of truth
+    if (calcPnl !== null) payload.pnl = calcPnl;
+    delete payload.ai_review; // Let backend regenerate
     const res = await updateTrade(trade.id, payload);
     if (res.success) {
       setStatus('success');
-      setTimeout(() => {
-        onClose();
-      }, 1500);
+      setTimeout(onClose, 1600);
     } else {
       alert('Failed to update trade.');
       setStatus('idle');
     }
   };
 
+  // ── Delete ──
   const handleDelete = async () => {
-    if (window.confirm('Are you sure you want to delete this trade? This cannot be undone.')) {
-      await deleteTrade(trade.id);
-      onClose();
-    }
+    if (!window.confirm('Delete this trade? This cannot be undone.')) return;
+    setStatus('deleting');
+    await deleteTrade(trade.id);
+    onClose();
   };
+
+  // ── Active account info ──
+  const activeAcc = accounts.find(a => a.id === form.funded_account_id);
 
   return (
     <div className="etm-overlay" onClick={onClose}>
-      <div className="etm-modal" onClick={e => e.stopPropagation()} onPaste={handlePaste}>
+      <div
+        className="etm-modal"
+        ref={modalRef}
+        onClick={e => e.stopPropagation()}
+      >
+
+        {/* ── FIXED HEADER ── */}
         <div className="etm-header">
           <div>
             <h2 className="etm-title">Edit Trade</h2>
-            <p className="etm-subtitle">Update your journal entry. AI Review will regenerate automatically.</p>
+            <p className="etm-subtitle">Changes save instantly. AI review regenerates automatically.</p>
           </div>
-          <button className="etm-close" onClick={onClose}><X size={20}/></button>
+          <button className="etm-close" onClick={onClose} aria-label="Close">
+            <X size={18} />
+          </button>
         </div>
 
+        {/* ── SUCCESS STATE ── */}
         {status === 'success' ? (
           <div className="etm-success">
-            <CheckCircle2 size={48} color="var(--trade-profit)" style={{ marginBottom: '16px' }} />
-            <h3 style={{ fontSize: '20px', color: '#fff', marginBottom: '8px' }}>Trade Updated Successfully ✓</h3>
-            <p style={{ color: 'var(--text-secondary)' }}>All dashboards have been instantly refreshed.</p>
+            <div className="etm-success-icon">
+              <CheckCircle2 size={32} />
+            </div>
+            <h3 style={{ fontSize: '20px', color: '#fff', fontWeight: 700, margin: 0 }}>Trade Updated</h3>
+            <p style={{ color: 'var(--text-secondary)', margin: 0, fontSize: '14px' }}>
+              All dashboards refreshed instantly.
+            </p>
           </div>
         ) : (
+
+          /* ── SCROLLABLE BODY ── */
           <div className="etm-body">
-            <div className="etm-grid">
-              
-              {/* Left Col */}
-              <div className="etm-col">
-                <div className="etm-row">
-                  <div className="etm-group">
-                    <label>Date</label>
-                    <input type="date" value={formData.date || ''} onChange={e => handleChange('date', e.target.value)} />
-                  </div>
-                  <div className="etm-group">
-                    <label>Time</label>
-                    <input type="time" value={formData.time || ''} onChange={e => handleChange('time', e.target.value)} />
-                  </div>
-                </div>
 
+            {/* ═══ SECTION 1: Basic Details ═══ */}
+            <div className="etm-section">
+              <div className="etm-section-label"><Calendar size={13} /> Basic Details</div>
+              <div className="etm-grid-4">
+
+                {/* Date */}
                 <div className="etm-group">
-                  <label>Funded Account</label>
-                  <select value={formData.funded_account_id || ''} onChange={e => handleChange('funded_account_id', e.target.value)}>
-                    <option value="">Personal</option>
-                    {accounts.map(a => <option key={a.id} value={a.id}>{a.account_name}</option>)}
+                  <label className="etm-label">Date</label>
+                  <div className="etm-input-wrap">
+                    <Calendar size={15} className="etm-input-icon" />
+                    <input
+                      type="date"
+                      name="date"
+                      value={form.date || ''}
+                      onChange={handleChange}
+                      className="etm-input"
+                    />
+                  </div>
+                </div>
+
+                {/* Time */}
+                <div className="etm-group">
+                  <label className="etm-label">Time</label>
+                  <div className="etm-input-wrap">
+                    <Clock size={15} className="etm-input-icon" />
+                    <input
+                      type="time"
+                      name="time"
+                      value={form.time || ''}
+                      onChange={handleChange}
+                      className="etm-input"
+                    />
+                  </div>
+                </div>
+
+                {/* Pair */}
+                <div className="etm-group">
+                  <label className="etm-label">Asset / Pair</label>
+                  <input
+                    type="text"
+                    list="etm-pairs"
+                    name="pair"
+                    value={form.pair || ''}
+                    onChange={handleChange}
+                    className="etm-input"
+                    placeholder="e.g. XAUUSD"
+                    style={{ paddingLeft: '14px' }}
+                  />
+                  <datalist id="etm-pairs">
+                    {PAIRS.map(p => <option key={p} value={p} />)}
+                  </datalist>
+                </div>
+
+                {/* Session */}
+                <div className="etm-group">
+                  <label className="etm-label">Session</label>
+                  <select name="session" value={form.session || ''} onChange={handleChange} className="etm-select" style={{ paddingLeft: '14px' }}>
+                    <option value="">Select session...</option>
+                    {SESSIONS.map(s => <option key={s} value={s}>{s}</option>)}
                   </select>
-                </div>
-
-                <div className="etm-row">
-                  <div className="etm-group">
-                    <label>Pair</label>
-                    <input type="text" list="pairs" value={formData.pair || ''} onChange={e => handleChange('pair', e.target.value)} />
-                    <datalist id="pairs">{PAIRS.map(p => <option key={p} value={p}/>)}</datalist>
-                  </div>
-                  <div className="etm-group">
-                    <label>Direction</label>
-                    <div className="etm-toggle">
-                      <button className={formData.type === 'Buy' ? 'buy active' : ''} onClick={() => handleChange('type', 'Buy')}>BUY</button>
-                      <button className={formData.type === 'Sell' ? 'sell active' : ''} onClick={() => handleChange('type', 'Sell')}>SELL</button>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="etm-row">
-                  <div className="etm-group">
-                    <label>Session</label>
-                    <select value={formData.session || ''} onChange={e => handleChange('session', e.target.value)}>
-                      <option value="">Select...</option>
-                      {SESSIONS.map(s => <option key={s} value={s}>{s}</option>)}
-                    </select>
-                  </div>
-                  <div className="etm-group">
-                    <label>Strategy</label>
-                    <input type="text" list="strats" value={formData.strategy || ''} onChange={e => handleChange('strategy', e.target.value)} />
-                    <datalist id="strats">{STRATEGIES.map(s => <option key={s} value={s}/>)}</datalist>
-                  </div>
-                </div>
-
-                <div className="etm-box">
-                  <div className="etm-row">
-                    <div className="etm-group">
-                      <label>Entry Price</label>
-                      <input type="number" step="any" value={formData.entry || ''} onChange={e => handleChange('entry', e.target.value)} />
-                    </div>
-                    <div className="etm-group">
-                      <label>Stop Loss</label>
-                      <input type="number" step="any" value={formData.stop_loss || ''} onChange={e => handleChange('stop_loss', e.target.value)} />
-                    </div>
-                    <div className="etm-group">
-                      <label>Take Profit</label>
-                      <input type="number" step="any" value={formData.take_profit || ''} onChange={e => handleChange('take_profit', e.target.value)} />
-                    </div>
-                  </div>
                 </div>
               </div>
 
-              {/* Right Col */}
-              <div className="etm-col">
-                <div className="etm-row">
-                  <div className="etm-group">
-                    <label>Result</label>
-                    <select value={formData.result || ''} onChange={e => handleChange('result', e.target.value)}>
-                      <option value="Pending">Pending</option>
-                      <option value="Win">Win</option>
-                      <option value="Loss">Loss</option>
-                      <option value="Breakeven">Breakeven</option>
-                    </select>
-                  </div>
-                  <div className="etm-group">
-                    <label>Net P&L ($)</label>
-                    <input type="number" step="any" value={formData.pnl || ''} onChange={e => handleChange('pnl', e.target.value)} style={{ color: formData.pnl >= 0 ? 'var(--trade-profit)' : 'var(--trade-loss)', fontWeight: 700 }} />
-                  </div>
-                </div>
-
-                <div className="etm-row">
-                  <div className="etm-group">
-                    <label>Risk %</label>
-                    <input type="number" step="any" value={formData.risk_percent || ''} onChange={e => handleChange('risk_percent', e.target.value)} />
-                  </div>
-                  <div className="etm-group">
-                    <label>Risk Amount ($)</label>
-                    <input type="number" step="any" value={formData.risk_amount || ''} onChange={e => handleChange('risk_amount', e.target.value)} />
-                  </div>
-                  <div className="etm-group">
-                    <label>Reward (RR)</label>
-                    <input type="number" step="any" value={formData.rr || ''} onChange={e => handleChange('rr', e.target.value)} style={{ color: 'var(--accent-primary)', fontWeight: 700 }} />
+              {/* Direction + Strategy on a 2-col row */}
+              <div className="etm-grid-2" style={{ marginTop: '16px' }}>
+                <div className="etm-group">
+                  <label className="etm-label">Direction</label>
+                  <div className="etm-direction-group">
+                    <button
+                      type="button"
+                      className={`etm-dir-btn buy${form.type === 'Buy' ? ' active' : ''}`}
+                      onClick={() => set('type', 'Buy')}
+                    >
+                      <TrendingUp size={16} /> BUY
+                    </button>
+                    <button
+                      type="button"
+                      className={`etm-dir-btn sell${form.type === 'Sell' ? ' active' : ''}`}
+                      onClick={() => set('type', 'Sell')}
+                    >
+                      <TrendingDown size={16} /> SELL
+                    </button>
                   </div>
                 </div>
 
                 <div className="etm-group">
-                  <label style={{ display: 'flex', justifyContent: 'space-between' }}>Notes <Tag size={14}/></label>
-                  <textarea rows="4" value={formData.notes || ''} onChange={e => handleChange('notes', e.target.value)} placeholder="Trade rationale, emotions, rules followed..."></textarea>
-                  <div className="etm-tags">
-                    {TAGS.map(t => (
-                      <span key={t} className={`etm-tag ${(formData.notes || '').includes(`[${t}]`) ? 'active' : ''}`} onClick={() => handleTagToggle(t)}>{t}</span>
-                    ))}
-                  </div>
+                  <label className="etm-label">Strategy</label>
+                  <input
+                    type="text"
+                    list="etm-strats"
+                    name="strategy"
+                    value={form.strategy || ''}
+                    onChange={handleChange}
+                    className="etm-input"
+                    placeholder="Search or type custom..."
+                    style={{ paddingLeft: '14px' }}
+                  />
+                  <datalist id="etm-strats">
+                    {STRATEGIES.map(s => <option key={s} value={s} />)}
+                  </datalist>
                 </div>
-
-                <div className="etm-group">
-                  <label>Screenshot (Paste or Click)</label>
-                  <div className="etm-screenshot" onClick={() => document.getElementById('etmFile').click()}>
-                    {formData.screenshot_url ? (
-                      <div className="etm-img-wrap">
-                        <img src={formData.screenshot_url} alt="Trade" />
-                        <button className="etm-img-del" onClick={(e) => { e.stopPropagation(); handleChange('screenshot_url', null); }}><Trash2 size={14}/></button>
-                      </div>
-                    ) : (
-                      <div className="etm-img-empty">
-                        <ImageIcon size={24} color="var(--text-secondary)"/>
-                        <span>Click to upload or Ctrl+V to paste</span>
-                      </div>
-                    )}
-                    <input type="file" id="etmFile" accept="image/*" style={{ display: 'none' }} onChange={handleImageUpload} />
-                  </div>
-                </div>
-
               </div>
             </div>
 
-            <div className="etm-footer">
-              <button className="etm-btn-del" onClick={handleDelete}><Trash2 size={16}/> Delete Trade</button>
-              <div style={{ display: 'flex', gap: '12px' }}>
-                <button className="etm-btn-cancel" onClick={onClose} disabled={status === 'saving'}>Cancel</button>
-                <button className="etm-btn-save" onClick={handleSave} disabled={status === 'saving'}>
-                  {status === 'saving' ? 'Saving...' : <><Save size={16}/> Save Changes</>}
-                </button>
+            {/* ═══ SECTION 2: Funded Account ═══ */}
+            <div className="etm-section">
+              <div className="etm-section-label"><Briefcase size={13} /> Funded Account</div>
+
+              {/* Custom dropdown */}
+              <div className="etm-group" style={{ position: 'relative' }} ref={accDropRef}>
+                <label className="etm-label">Linked Account</label>
+                <div
+                  className={`etm-acc-trigger${showAccDrop ? ' open' : ''}`}
+                  onClick={() => setShowAccDrop(s => !s)}
+                  role="button"
+                >
+                  <Briefcase size={15} style={{ color: 'var(--text-secondary)', marginRight: '10px', flexShrink: 0 }} />
+                  <span style={{ flex: 1, color: activeAcc ? '#fff' : 'var(--text-secondary)' }}>
+                    {activeAcc ? `${activeAcc.account_name} — ${activeAcc.broker}` : '— Personal / No account —'}
+                  </span>
+                  <ChevronDown size={14} style={{ color: 'var(--text-secondary)', flexShrink: 0, transition: 'transform 0.2s', transform: showAccDrop ? 'rotate(180deg)' : 'none' }} />
+                </div>
+
+                {showAccDrop && (
+                  <div className="etm-acc-dropdown">
+                    <div
+                      className={`etm-acc-option${!form.funded_account_id ? ' selected' : ''}`}
+                      onClick={() => { set('funded_account_id', null); setShowAccDrop(false); }}
+                    >
+                      <span style={{ color: 'var(--text-secondary)' }}>— Personal / No account —</span>
+                    </div>
+                    {accounts.map(acc => (
+                      <div
+                        key={acc.id}
+                        className={`etm-acc-option${form.funded_account_id === acc.id ? ' selected' : ''}`}
+                        onClick={() => { set('funded_account_id', acc.id); setShowAccDrop(false); }}
+                      >
+                        <div style={{ flex: 1 }}>
+                          <div style={{ fontWeight: 600, fontSize: '14px' }}>{acc.account_name}</div>
+                          <div style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>
+                            {acc.broker} • {acc.phase} • Balance: ${fmt((Number(acc.starting_balance) || Number(acc.account_size)) + (Number(acc.current_overall_pnl) || 0))}
+                          </div>
+                        </div>
+                        <span className="etm-acc-badge">{acc.status}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
+
+              {/* Account summary when one is selected */}
+              {activeAcc && (
+                <div style={{
+                  marginTop: '14px',
+                  background: 'linear-gradient(145deg, rgba(30,34,45,0.8), rgba(20,22,30,0.9))',
+                  border: '1px solid rgba(41,98,255,0.25)',
+                  borderRadius: '10px',
+                  padding: '14px 16px',
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(3, 1fr)',
+                  gap: '12px',
+                }}>
+                  {[
+                    { label: 'Current Balance', val: `$${fmt((Number(activeAcc.starting_balance) || Number(activeAcc.account_size)) + (Number(activeAcc.current_overall_pnl) || 0))}`, col: '#fff' },
+                    { label: 'Target Remaining', val: `$${fmt(Math.max(0, (Number(activeAcc.account_size) * (Number(activeAcc.profit_target_pct) / 100)) - (Number(activeAcc.current_overall_pnl) || 0)))}`, col: 'var(--trade-profit)' },
+                    { label: 'Daily DD Left', val: `$${fmt(Math.max(0, (Number(activeAcc.starting_balance) * (Number(activeAcc.max_daily_dd_pct) / 100)) + (Number(activeAcc.current_daily_pnl) || 0)))}`, col: 'var(--trade-loss)' },
+                  ].map(({ label, val, col }) => (
+                    <div key={label}>
+                      <div style={{ fontSize: '10px', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.7px', marginBottom: '4px' }}>{label}</div>
+                      <div style={{ fontSize: '15px', fontWeight: 700, color: col }}>{val}</div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* ═══ SECTION 3: Trade Parameters ═══ */}
+            <div className="etm-section">
+              <div className="etm-section-label"><DollarSign size={13} /> Trade Parameters</div>
+              <div className="etm-grid-3">
+                {[
+                  { label: 'Entry Price', name: 'entry' },
+                  { label: 'Stop Loss',   name: 'stop_loss' },
+                  { label: 'Take Profit', name: 'take_profit' },
+                ].map(({ label, name }) => (
+                  <div className="etm-group" key={name}>
+                    <label className="etm-label">{label}</label>
+                    <div className="etm-input-wrap">
+                      <DollarSign size={14} className="etm-input-icon" />
+                      <input
+                        type="number"
+                        step="any"
+                        name={name}
+                        value={form[name] || ''}
+                        onChange={handleChange}
+                        className="etm-input"
+                        placeholder="0.00"
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Calculated RR display */}
+              {form.rr && (
+                <div style={{
+                  marginTop: '14px',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  background: 'rgba(41,98,255,0.08)',
+                  border: '1px solid rgba(41,98,255,0.25)',
+                  borderRadius: '8px',
+                  padding: '8px 14px',
+                  fontSize: '13px',
+                  color: 'var(--accent-primary)',
+                  fontWeight: 600,
+                }}>
+                  <span style={{ color: 'var(--text-secondary)', fontWeight: 400 }}>Calculated RR</span>
+                  &nbsp;1 : {form.rr}
+                </div>
+              )}
+            </div>
+
+            {/* ═══ SECTION 4: Risk Management ═══ */}
+            <div className="etm-section">
+              <div className="etm-section-label">Risk Management</div>
+              <div className="etm-grid-3">
+                <div className="etm-group">
+                  <label className="etm-label">Risk %</label>
+                  <input
+                    type="number"
+                    step="any"
+                    name="risk_percent"
+                    value={form.risk_percent || ''}
+                    onChange={handleChange}
+                    className="etm-input"
+                    placeholder="1.0"
+                    style={{ paddingLeft: '14px' }}
+                  />
+                </div>
+                <div className="etm-group">
+                  <label className="etm-label">Risk Amount ($)</label>
+                  <div className="etm-input-wrap">
+                    <DollarSign size={14} className="etm-input-icon" />
+                    <input
+                      type="number"
+                      step="any"
+                      name="risk_amount"
+                      value={form.risk_amount || ''}
+                      onChange={handleChange}
+                      className="etm-input"
+                      placeholder="0.00"
+                    />
+                  </div>
+                </div>
+                <div className="etm-group">
+                  <label className="etm-label">RR Ratio</label>
+                  <input
+                    type="number"
+                    step="any"
+                    name="rr"
+                    value={form.rr || ''}
+                    onChange={handleChange}
+                    className="etm-input"
+                    placeholder="auto"
+                    style={{ paddingLeft: '14px', color: 'var(--accent-primary)', fontWeight: 700 }}
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* ═══ SECTION 5: Outcome ═══ */}
+            <div className="etm-section">
+              <div className="etm-section-label">Outcome</div>
+              <div className="etm-grid-2">
+                <div className="etm-group">
+                  <label className="etm-label">Result</label>
+                  <select name="result" value={form.result || ''} onChange={handleChange} className="etm-select" style={{ paddingLeft: '14px' }}>
+                    <option value="Pending">Pending / Open</option>
+                    <option value="Win">Win</option>
+                    <option value="Loss">Loss</option>
+                    <option value="Breakeven">Breakeven</option>
+                  </select>
+                </div>
+
+                {/* Auto-calculated P&L display */}
+                <div className="etm-group">
+                  <label className="etm-label">Net P&L <span style={{ textTransform: 'none', fontWeight: 400, fontSize: '10px', opacity: 0.7 }}>— auto</span></label>
+                  <div className={`etm-pnl-display ${pnlClass}`}>
+                    <span className="etm-pnl-label">Calculated from Risk × RR</span>
+                    <span className={`etm-pnl-val ${pnlClass}`}>{pnlDisplay}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* ═══ SECTION 6: Journal & Notes ═══ */}
+            <div className="etm-section">
+              <div className="etm-section-label"><Tag size={13} /> Journal Notes</div>
+
+              {/* Quick Tags */}
+              <div className="etm-tags" style={{ marginBottom: '14px' }}>
+                {TAGS.map(tag => (
+                  <span
+                    key={tag}
+                    className={`etm-tag${(form.notes || '').includes(`[${tag}]`) ? ' active' : ''}`}
+                    onClick={() => toggleTag(tag)}
+                  >
+                    {tag}
+                  </span>
+                ))}
+              </div>
+
+              <textarea
+                name="notes"
+                value={form.notes || ''}
+                onChange={handleChange}
+                className="etm-textarea"
+                placeholder="Record your rationale, emotions, mistakes, and lessons learned..."
+                style={{ minHeight: '140px' }}
+              />
+            </div>
+
+            {/* ═══ SECTION 7: Screenshot ═══ */}
+            <div className="etm-section">
+              <div className="etm-section-label"><ImageIcon size={13} /> Chart Screenshot</div>
+
+              <div
+                className={`etm-screenshot-zone${dragOver ? ' drag-over' : ''}`}
+                onDragOver={e => { e.preventDefault(); setDragOver(true); }}
+                onDragLeave={() => setDragOver(false)}
+                onDrop={handleDrop}
+                onClick={() => !form.screenshot_url && fileInputRef.current?.click()}
+              >
+                {form.screenshot_url ? (
+                  <div className="etm-screenshot-preview">
+                    <img src={form.screenshot_url} alt="Trade screenshot" />
+                    <div className="etm-screenshot-actions">
+                      <button
+                        className="etm-screenshot-action-btn replace"
+                        onClick={e => { e.stopPropagation(); fileInputRef.current?.click(); }}
+                      >
+                        <RefreshCw size={12} /> Replace
+                      </button>
+                      <button
+                        className="etm-screenshot-action-btn remove"
+                        onClick={e => { e.stopPropagation(); set('screenshot_url', null); }}
+                      >
+                        <Trash2 size={12} /> Remove
+                      </button>
+                      <button
+                        className="etm-screenshot-action-btn replace"
+                        onClick={e => { e.stopPropagation(); setImageViewOpen(true); }}
+                      >
+                        <ZoomIn size={12} /> Full Size
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="etm-screenshot-empty">
+                    <UploadCloud size={36} color="var(--text-secondary)" />
+                    <span>Click to upload or drag & drop</span>
+                    <small>Paste with Ctrl+V also works · PNG, JPG, WebP</small>
+                  </div>
+                )}
+              </div>
+
+              <input
+                type="file"
+                accept="image/*"
+                ref={fileInputRef}
+                style={{ display: 'none' }}
+                onChange={e => { const f = e.target.files?.[0]; if (f) handleImageFile(f); }}
+              />
+            </div>
+
+          </div>
+        )}
+
+        {/* ── FIXED FOOTER ── */}
+        {status !== 'success' && (
+          <div className="etm-footer">
+            {/* Delete — left */}
+            <button
+              className="etm-btn del"
+              onClick={handleDelete}
+              disabled={status === 'saving' || status === 'deleting'}
+            >
+              {status === 'deleting' ? <span className="etm-spinner" /> : <Trash2 size={15} />}
+              Delete Trade
+            </button>
+
+            {/* Cancel + Save — right */}
+            <div className="etm-footer-right">
+              <button
+                className="etm-btn cancel"
+                onClick={onClose}
+                disabled={status === 'saving'}
+              >
+                Cancel
+              </button>
+              <button
+                className="etm-btn save"
+                onClick={handleSave}
+                disabled={status === 'saving'}
+              >
+                {status === 'saving'
+                  ? <><span className="etm-spinner" /> Saving...</>
+                  : <><Save size={15} /> Save Changes</>
+                }
+              </button>
             </div>
           </div>
         )}
       </div>
+
+      {/* ── Full-Size Image Lightbox ── */}
+      {imageViewOpen && form.screenshot_url && (
+        <div
+          style={{
+            position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.92)',
+            zIndex: 10000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px',
+          }}
+          onClick={() => setImageViewOpen(false)}
+        >
+          <img
+            src={form.screenshot_url}
+            alt="Full size"
+            style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', borderRadius: '8px' }}
+          />
+          <button
+            style={{
+              position: 'absolute', top: '20px', right: '20px',
+              background: 'rgba(255,255,255,0.12)', border: '1px solid rgba(255,255,255,0.2)',
+              color: '#fff', borderRadius: '10px', width: '40px', height: '40px',
+              display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer',
+            }}
+            onClick={() => setImageViewOpen(false)}
+          >
+            <X size={18} />
+          </button>
+        </div>
+      )}
     </div>
   );
 };

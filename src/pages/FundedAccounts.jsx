@@ -224,9 +224,12 @@ const AccountModal = ({ initial, onSave, onClose, title }) => {
       profit_target_pct:  toNum(form.profit_target_pct),
       max_daily_dd_pct:   toNum(form.max_daily_dd_pct),
       max_overall_dd_pct: toNum(form.max_overall_dd_pct),
-      current_daily_pnl:  toNum(form.current_daily_pnl) ?? 0,
-      current_overall_pnl: toNum(form.current_overall_pnl) ?? 0,
+      // current_overall_pnl and current_daily_pnl are derived from trade history.
+      // They are NEVER set manually — only by recalcAccountFromTrades.
     };
+    // Remove them from the payload to prevent accidental overwrite
+    delete payload.current_daily_pnl;
+    delete payload.current_overall_pnl;
     await onSave(payload);
     setSaving(false);
   };
@@ -276,16 +279,8 @@ const AccountModal = ({ initial, onSave, onClose, title }) => {
             </div>
           </div>
 
-          <div className="form-row">
-            <div className="form-group flex-1">
-              <label className="form-label">Current Daily P&L ($)</label>
-              <input type="number" step="any" name="current_daily_pnl" value={form.current_daily_pnl} onChange={handleChange} className="form-input" placeholder="0" />
-            </div>
-            <div className="form-group flex-1">
-              <label className="form-label">Current Overall P&L ($)</label>
-              <input type="number" step="any" name="current_overall_pnl" value={form.current_overall_pnl} onChange={handleChange} className="form-input" placeholder="0" />
-            </div>
-          </div>
+          {/* current_daily_pnl and current_overall_pnl are automatically computed
+              from linked trades. Manual input removed to preserve data integrity. */}
 
           <div className="form-row">
             <div className="form-group flex-1">

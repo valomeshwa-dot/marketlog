@@ -5,6 +5,7 @@ import {
   Search, Download, Trash2, X, Sparkles, Edit2
 } from 'lucide-react';
 import EditTradeModal from '../components/EditTradeModal';
+import AccountSelector from '../components/AccountSelector';
 import './TradeHistory.css';
 
 const SYMBOL_MAP = {
@@ -48,7 +49,13 @@ const TradeHistory = () => {
       result = result.filter(t => t.date >= cutoff.toISOString().slice(0, 10));
     }
     if (assetFilter) result = result.filter(t => t.pair === assetFilter);
-    if (accountFilter) result = result.filter(t => t.funded_account_id === accountFilter);
+    if (accountFilter) {
+      if (accountFilter === 'personal') {
+        result = result.filter(t => !t.funded_account_id);
+      } else {
+        result = result.filter(t => t.funded_account_id === accountFilter);
+      }
+    }
     if (strategyFilter) result = result.filter(t => t.strategy === strategyFilter);
     if (sessionFilter) result = result.filter(t => t.session === sessionFilter);
     if (resultFilter) result = result.filter(t => t.result === resultFilter);
@@ -103,7 +110,16 @@ const TradeHistory = () => {
       <div className="filter-toolbar">
         <div className="filter-search-wrap"><Search size={16} /><input type="text" className="filter-input" placeholder="Search..." value={search} onChange={e => setSearch(e.target.value)} /></div>
         <select className="filter-select" value={dateFilter} onChange={e => setDateFilter(e.target.value)}>{['All', 'Today', 'Last 7 Days', 'Last 30 Days'].map(o => <option key={o} value={o}>{o}</option>)}</select>
-        <select className="filter-select" value={accountFilter} onChange={e => setAccountFilter(e.target.value)}><option value="">All Accounts</option><option value="personal">Personal</option>{accounts.map(a => <option key={a.id} value={a.id}>{a.account_name}</option>)}</select>
+        <div style={{ minWidth: '220px', display: 'inline-block' }}>
+          <AccountSelector
+            value={accountFilter || ''}
+            onChange={setAccountFilter}
+            accounts={accounts}
+            includePersonal={true}
+            allValue=""
+            allLabel="All Accounts"
+          />
+        </div>
         <select className="filter-select" value={assetFilter} onChange={e => setAssetFilter(e.target.value)}><option value="">All Assets</option>{[...new Set(trades.map(t=>t.pair))].filter(Boolean).map(a => <option key={a} value={a}>{a}</option>)}</select>
         <select className="filter-select" value={strategyFilter} onChange={e => setStrategyFilter(e.target.value)}><option value="">All Strategies</option>{[...new Set(trades.map(t=>t.strategy))].filter(Boolean).map(s => <option key={s} value={s}>{s}</option>)}</select>
         <select className="filter-select" value={resultFilter} onChange={e => setResultFilter(e.target.value)}><option value="">All Results</option>{['Win', 'Loss', 'Breakeven', 'Pending'].map(r => <option key={r} value={r}>{r}</option>)}</select>

@@ -1,4 +1,4 @@
-import React, { createContext, useState, useEffect, useContext } from 'react';
+import React, { createContext, useState, useEffect, useContext, useRef } from 'react';
 import { supabase } from '../supabase';
 import { useAuth } from './AuthContext';
 import { generateAiReview } from '../utils/aiReview';
@@ -9,6 +9,28 @@ export const TradeProvider = ({ children }) => {
   const [trades, setTrades] = useState([]);
   const [loadingTrades, setLoadingTrades] = useState(true);
   const { user } = useAuth();
+
+  // Ref to hold the recalc function injected by FundedAccountContext.
+  // Using a ref avoids circular dependency between the two providers.
+  const recalcRef = useRef(null);
+
+  /**
+   * Called by FundedAccountProvider after it mounts, so TradeContext can
+   * trigger recalculation without importing FundedAccountContext directly.
+   */
+  const registerRecalc = (fn) => {
+    recalcRef.current = fn;
+  };
+
+  /**
+   * Helper: recalculate all funded accounts affected by a trade operation.
+   * Accepts a Set/Array of accountId strings (nulls are ignored).
+   */
+  const recalcAffectedAccounts = async (accountIds) => {
+    if (!recalcRef.current) return;
+    const unique = [...new Set(accountIds)].filter(Boolean);
+    await Promise.all(unique.map((id) => recalcRef.current(id)));
+  };
 
   useEffect(() => {
     if (user) fetchTrades();
@@ -33,7 +55,7 @@ export const TradeProvider = ({ children }) => {
     }
   };
 
-  const addTrade = async (tradeData, syncPnl) => {
+  const addTrade = async (tradeData) => {
     try {
       const { data, error } = await supabase
         .from('trades')
@@ -41,14 +63,13 @@ export const TradeProvider = ({ children }) => {
         .select();
 
       if (error) throw error;
-      
+
       const newTrade = data[0];
       setTrades((prev) => [newTrade, ...prev]);
 
-      // If trade is linked to a funded account, sync P&L automatically
-      if (tradeData.funded_account_id && syncPnl) {
-        const pnl = Number(tradeData.pnl) || 0;
-        await syncPnl(tradeData.funded_account_id, pnl, pnl);
+      // Recalculate the linked funded account from the trades table (source of truth)
+      if (newTrade.funded_account_id) {
+        await recalcAffectedAccounts([newTrade.funded_account_id]);
       }
 
       // Generate AI review asynchronously so it doesn't block UI
@@ -64,7 +85,7 @@ export const TradeProvider = ({ children }) => {
   const generateAndSaveReview = async (id, tradeData) => {
     try {
       const review = await generateAiReview(tradeData);
-      
+
       // Update Supabase
       const { data, error } = await supabase
         .from('trades')
@@ -74,7 +95,7 @@ export const TradeProvider = ({ children }) => {
         .select();
 
       if (error) throw error;
-      
+
       // Update local state quietly
       setTrades((prev) => prev.map((t) => (t.id === id ? data[0] : t)));
     } catch (error) {
@@ -84,6 +105,10 @@ export const TradeProvider = ({ children }) => {
 
   const updateTrade = async (id, updates) => {
     try {
+      // Capture the OLD trade so we know which account(s) to recalculate
+      const oldTrade = trades.find((t) => t.id === id);
+      const oldAccountId = oldTrade?.funded_account_id || null;
+
       const { data, error } = await supabase
         .from('trades')
         .update(updates)
@@ -92,11 +117,17 @@ export const TradeProvider = ({ children }) => {
         .select();
 
       if (error) throw error;
-      
+
       const updatedTrade = data[0];
       setTrades((prev) => prev.map((t) => (t.id === id ? updatedTrade : t)));
-      
-      // Regenerate review if significant fields changed
+
+      // Recalculate every affected account:
+      // — the OLD account (trade may have been removed from it)
+      // — the NEW account (trade may have been moved to it)
+      const newAccountId = updatedTrade.funded_account_id || null;
+      await recalcAffectedAccounts([oldAccountId, newAccountId]);
+
+      // Regenerate AI review for significant field changes
       generateAndSaveReview(updatedTrade.id, updatedTrade);
 
       return { success: true, data };
@@ -108,6 +139,10 @@ export const TradeProvider = ({ children }) => {
 
   const deleteTrade = async (id) => {
     try {
+      // Capture the trade before deletion so we know which account to recalc
+      const tradeToDelete = trades.find((t) => t.id === id);
+      const accountId = tradeToDelete?.funded_account_id || null;
+
       const { error } = await supabase
         .from('trades')
         .delete()
@@ -115,7 +150,14 @@ export const TradeProvider = ({ children }) => {
         .eq('user_id', user.id);
 
       if (error) throw error;
+
       setTrades((prev) => prev.filter((t) => t.id !== id));
+
+      // Recalculate the affected funded account
+      if (accountId) {
+        await recalcAffectedAccounts([accountId]);
+      }
+
       return { success: true };
     } catch (error) {
       console.error('Error deleting trade:', error.message);
@@ -124,7 +166,9 @@ export const TradeProvider = ({ children }) => {
   };
 
   return (
-    <TradeContext.Provider value={{ trades, loadingTrades, fetchTrades, addTrade, updateTrade, deleteTrade }}>
+    <TradeContext.Provider
+      value={{ trades, loadingTrades, fetchTrades, addTrade, updateTrade, deleteTrade, registerRecalc }}
+    >
       {children}
     </TradeContext.Provider>
   );

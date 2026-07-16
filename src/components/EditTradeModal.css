@@ -1,249 +1,652 @@
-/* EditTradeModal.css */
+/* ─── EditTradeModal — Premium Redesign ──────────────────────────────────── */
+
+/* ── Overlay ── */
 .etm-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0,0,0,0.75);
-  backdrop-filter: blur(4px);
+  background: rgba(0, 0, 0, 0.78);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
   z-index: 9999;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 24px;
+  padding: 20px;
+  box-sizing: border-box;
   animation: etmFadeIn 0.2s ease;
 }
 
-@keyframes etmFadeIn { from { opacity: 0; } to { opacity: 1; } }
-@keyframes etmSlideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes etmFadeIn  { from { opacity: 0; }                          to { opacity: 1; } }
+@keyframes etmSlideUp { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes etmPop     { 0% { transform: scale(0.7); opacity: 0; }     100% { transform: scale(1); opacity: 1; } }
 
+/* ── Modal Shell ── */
 .etm-modal {
   background: var(--bg-panel);
   border: 1px solid var(--border-color);
-  border-radius: 16px;
+  border-radius: 20px;
   width: 100%;
-  max-width: 900px;
-  max-height: 90vh;
+  max-width: 1150px;
+  max-height: 92vh;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
-  animation: etmSlideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-  box-shadow: 0 20px 40px rgba(0,0,0,0.5);
+  overflow: hidden;               /* children handle their own scroll */
+  animation: etmSlideUp 0.32s cubic-bezier(0.16, 1, 0.3, 1);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.04),
+    0 24px 60px rgba(0, 0, 0, 0.6),
+    0 8px 24px rgba(0, 0, 0, 0.4);
 }
 
+/* ── Fixed Header ── */
 .etm-header {
-  padding: 24px;
+  flex-shrink: 0;
+  padding: 24px 28px;
   border-bottom: 1px solid var(--border-color);
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  background: rgba(255,255,255,0.02);
+  background: linear-gradient(180deg, rgba(255,255,255,0.03) 0%, transparent 100%);
 }
 
 .etm-title {
-  font-size: 20px;
+  font-size: 21px;
   font-weight: 700;
   color: #fff;
-  margin-bottom: 4px;
+  margin: 0 0 4px;
+  letter-spacing: -0.3px;
 }
 
 .etm-subtitle {
   font-size: 13px;
   color: var(--text-secondary);
+  margin: 0;
 }
 
 .etm-close {
-  background: transparent;
-  border: none;
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
   color: var(--text-secondary);
   cursor: pointer;
-  padding: 4px;
-  transition: color 0.2s;
+  transition: all 0.18s;
+  flex-shrink: 0;
 }
-.etm-close:hover { color: #fff; }
+.etm-close:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.2);
+}
 
+/* ── Scrollable Body ── */
 .etm-body {
-  flex: 1;
+  flex: 1 1 auto;
   overflow-y: auto;
-  padding: 24px;
+  overflow-x: hidden;
+  padding: 28px;
   display: flex;
   flex-direction: column;
+  gap: 20px;
 }
 
-.etm-grid {
+/* Custom scrollbar */
+.etm-body::-webkit-scrollbar { width: 5px; }
+.etm-body::-webkit-scrollbar-track { background: transparent; }
+.etm-body::-webkit-scrollbar-thumb {
+  background: var(--border-color);
+  border-radius: 10px;
+}
+.etm-body::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+/* ── Section Cards ── */
+.etm-section {
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+  padding: 22px 24px;
+}
+
+.etm-section-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1.2px;
+  color: var(--text-secondary);
+  margin: 0 0 18px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.etm-section-label svg {
+  opacity: 0.7;
+}
+
+/* ── 3-Col Grid (Desktop) ── */
+.etm-grid-3 {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 32px;
-}
-
-@media (max-width: 768px) {
-  .etm-grid { grid-template-columns: 1fr; gap: 24px; }
-}
-
-.etm-col {
-  display: flex;
-  flex-direction: column;
+  grid-template-columns: repeat(3, 1fr);
   gap: 16px;
 }
 
-.etm-row {
-  display: flex;
-  gap: 12px;
+/* ── 2-Col Grid ── */
+.etm-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16px;
 }
-.etm-row > * { flex: 1; }
 
+/* ── 4-Col Grid ── */
+.etm-grid-4 {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+}
+
+/* ── Single Field Group ── */
 .etm-group {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 7px;
+  min-width: 0;          /* prevent flex blowout */
 }
 
-.etm-group label {
-  font-size: 12px;
+.etm-label {
+  font-size: 11.5px;
   font-weight: 600;
   color: var(--text-secondary);
   text-transform: uppercase;
+  letter-spacing: 0.6px;
 }
 
-.etm-group input, .etm-group select, .etm-group textarea {
+/* ── All Input/Select/Textarea ── */
+.etm-input,
+.etm-select,
+.etm-textarea {
+  width: 100%;
+  box-sizing: border-box;
   background: var(--bg-base);
   border: 1px solid var(--border-color);
-  border-radius: 8px;
-  padding: 10px 12px;
-  color: #fff;
+  border-radius: 10px;
+  padding: 11px 14px;
+  color: var(--text-primary);
   font-size: 14px;
+  font-family: inherit;
   outline: none;
-  transition: border-color 0.2s;
-}
-.etm-group input:focus, .etm-group select:focus, .etm-group textarea:focus {
-  border-color: var(--accent-primary);
+  transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+  min-height: 44px;
 }
 
-.etm-toggle {
+.etm-input:focus,
+.etm-select:focus,
+.etm-textarea:focus {
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 3px rgba(41, 98, 255, 0.14);
+  background: var(--bg-panel);
+}
+
+.etm-input.profit {
+  border-color: rgba(8, 153, 129, 0.45);
+  background: rgba(8, 153, 129, 0.04);
+  color: var(--trade-profit);
+  font-weight: 700;
+}
+.etm-input.loss {
+  border-color: rgba(242, 54, 69, 0.45);
+  background: rgba(242, 54, 69, 0.04);
+  color: var(--trade-loss);
+  font-weight: 700;
+}
+.etm-input.neutral {
+  color: #a0aec0;
+  font-weight: 600;
+}
+
+/* Input with icon prefix */
+.etm-input-wrap {
+  position: relative;
   display: flex;
+  align-items: center;
+}
+.etm-input-icon {
+  position: absolute;
+  left: 12px;
+  color: var(--text-secondary);
+  pointer-events: none;
+  flex-shrink: 0;
+}
+.etm-input-wrap .etm-input {
+  padding-left: 38px;
+}
+
+/* ── Buy / Sell Toggle ── */
+.etm-direction-group {
+  display: flex;
+  gap: 10px;
+}
+
+.etm-dir-btn {
+  flex: 1;
+  padding: 11px 8px;
+  border-radius: 10px;
+  border: 2px solid var(--border-color);
+  background: var(--bg-base);
+  color: var(--text-secondary);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  transition: all 0.2s;
+  min-height: 44px;
+}
+.etm-dir-btn:hover {
+  background: var(--bg-panel);
+  transform: translateY(-1px);
+}
+.etm-dir-btn.buy.active {
+  border-color: var(--trade-profit);
+  background: rgba(8, 153, 129, 0.1);
+  color: var(--trade-profit);
+  box-shadow: 0 6px 18px rgba(8, 153, 129, 0.18);
+}
+.etm-dir-btn.sell.active {
+  border-color: var(--trade-loss);
+  background: rgba(242, 54, 69, 0.1);
+  color: var(--trade-loss);
+  box-shadow: 0 6px 18px rgba(242, 54, 69, 0.18);
+}
+
+/* ── Funded Account Dropdown ── */
+.etm-acc-trigger {
+  width: 100%;
+  box-sizing: border-box;
   background: var(--bg-base);
   border: 1px solid var(--border-color);
-  border-radius: 8px;
-  overflow: hidden;
-  height: 40px;
-}
-
-.etm-toggle button {
-  flex: 1;
-  background: transparent;
-  border: none;
-  color: var(--text-secondary);
-  font-weight: 700;
-  font-size: 13px;
+  border-radius: 10px;
+  padding: 11px 38px 11px 42px;
+  color: var(--text-primary);
+  font-size: 14px;
+  text-align: left;
   cursor: pointer;
-  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  transition: border-color 0.2s, box-shadow 0.2s;
+  position: relative;
+}
+.etm-acc-trigger:hover,
+.etm-acc-trigger.open {
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 3px rgba(41, 98, 255, 0.12);
 }
 
-.etm-toggle button.buy.active { background: rgba(8,153,129,0.2); color: var(--trade-profit); }
-.etm-toggle button.sell.active { background: rgba(242,54,69,0.2); color: var(--trade-loss); }
-
-.etm-box {
-  background: rgba(255,255,255,0.02);
+.etm-acc-dropdown {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  background: var(--bg-panel);
   border: 1px solid var(--border-color);
   border-radius: 12px;
-  padding: 16px;
+  z-index: 200;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55);
+  overflow: hidden;
+  animation: etmSlideUp 0.15s ease;
 }
 
+.etm-acc-option {
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+  transition: background 0.12s;
+  color: var(--text-primary);
+  font-size: 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+}
+.etm-acc-option:last-child { border-bottom: none; }
+.etm-acc-option:hover { background: rgba(255, 255, 255, 0.05); }
+.etm-acc-option.selected { background: rgba(41, 98, 255, 0.08); }
+
+.etm-acc-badge {
+  margin-left: auto;
+  font-size: 11px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-weight: 600;
+  background: rgba(8, 153, 129, 0.15);
+  color: var(--trade-profit);
+}
+
+/* ── PnL Auto-Calc Display ── */
+.etm-pnl-display {
+  background: rgba(255,255,255,0.02);
+  border: 1px solid var(--border-color);
+  border-left: 3px solid var(--accent-primary);
+  border-radius: 10px;
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 44px;
+  justify-content: center;
+}
+.etm-pnl-display.profit { border-left-color: var(--trade-profit); }
+.etm-pnl-display.loss   { border-left-color: var(--trade-loss);   }
+
+.etm-pnl-label {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+.etm-pnl-val {
+  font-size: 18px;
+  font-weight: 700;
+  color: #fff;
+  line-height: 1.1;
+}
+.etm-pnl-val.profit { color: var(--trade-profit); }
+.etm-pnl-val.loss   { color: var(--trade-loss);   }
+.etm-pnl-val.neutral{ color: #a0aec0; }
+
+/* ── Tags (Journal) ── */
 .etm-tags {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin-top: 8px;
+  margin-top: 10px;
 }
 .etm-tag {
-  font-size: 11px;
-  padding: 4px 8px;
-  background: rgba(255,255,255,0.05);
+  font-size: 11.5px;
+  padding: 5px 10px;
+  background: rgba(255, 255, 255, 0.04);
   border: 1px solid var(--border-color);
-  border-radius: 6px;
+  border-radius: 7px;
   color: var(--text-secondary);
   cursor: pointer;
-  transition: all 0.2s;
+  transition: all 0.18s;
+  user-select: none;
 }
-.etm-tag:hover { background: rgba(255,255,255,0.1); color: #fff; }
-.etm-tag.active { background: rgba(41,98,255,0.15); border-color: rgba(41,98,255,0.4); color: var(--accent-primary); }
+.etm-tag:hover {
+  background: rgba(255, 255, 255, 0.09);
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.2);
+}
+.etm-tag.active {
+  background: rgba(41, 98, 255, 0.14);
+  border-color: rgba(41, 98, 255, 0.4);
+  color: var(--accent-primary);
+}
 
-.etm-screenshot {
-  background: var(--bg-base);
-  border: 1px dashed var(--border-color);
-  border-radius: 8px;
-  height: 120px;
+/* ── Notes Textarea ── */
+.etm-textarea {
+  resize: vertical;
+  min-height: 120px;
+  line-height: 1.6;
+}
+
+/* ── Screenshot Area ── */
+.etm-screenshot-zone {
+  border: 2px dashed var(--border-color);
+  border-radius: 12px;
+  min-height: 220px;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   overflow: hidden;
-  transition: border-color 0.2s;
+  transition: border-color 0.2s, background 0.2s;
+  background: var(--bg-base);
+  position: relative;
 }
-.etm-screenshot:hover { border-color: var(--accent-primary); }
-.etm-img-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; color: var(--text-secondary); font-size: 12px; text-align: center; }
-.etm-img-wrap { width: 100%; height: 100%; position: relative; }
-.etm-img-wrap img { width: 100%; height: 100%; object-fit: cover; }
-.etm-img-del {
-  position: absolute; top: 8px; right: 8px;
-  background: rgba(0,0,0,0.6); border: none; color: #fff; border-radius: 6px; padding: 6px; cursor: pointer;
+.etm-screenshot-zone:hover {
+  border-color: var(--accent-primary);
+  background: rgba(41, 98, 255, 0.04);
 }
-.etm-img-del:hover { background: var(--trade-loss); }
+.etm-screenshot-zone.drag-over {
+  border-color: var(--accent-primary);
+  background: rgba(41, 98, 255, 0.08);
+  box-shadow: 0 0 0 3px rgba(41, 98, 255, 0.15);
+}
 
-.etm-footer {
+.etm-screenshot-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-secondary);
+  text-align: center;
   padding: 24px;
+}
+.etm-screenshot-empty span {
+  font-size: 13px;
+  font-weight: 500;
+}
+.etm-screenshot-empty small {
+  font-size: 11px;
+  opacity: 0.7;
+}
+
+.etm-screenshot-preview {
+  width: 100%;
+  height: 100%;
+  min-height: 220px;
+  position: relative;
+}
+.etm-screenshot-preview img {
+  width: 100%;
+  height: 100%;
+  min-height: 220px;
+  object-fit: contain;
+  display: block;
+}
+
+.etm-screenshot-actions {
+  position: absolute;
+  bottom: 10px;
+  right: 10px;
+  display: flex;
+  gap: 8px;
+}
+.etm-screenshot-action-btn {
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: none;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  backdrop-filter: blur(8px);
+  transition: all 0.15s;
+}
+.etm-screenshot-action-btn.replace {
+  background: rgba(41, 98, 255, 0.85);
+  color: #fff;
+}
+.etm-screenshot-action-btn.replace:hover {
+  background: var(--accent-primary);
+}
+.etm-screenshot-action-btn.remove {
+  background: rgba(242, 54, 69, 0.85);
+  color: #fff;
+}
+.etm-screenshot-action-btn.remove:hover {
+  background: var(--trade-loss);
+}
+
+/* ── Fixed Footer ── */
+.etm-footer {
+  flex-shrink: 0;
+  padding: 18px 28px;
   border-top: 1px solid var(--border-color);
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background: var(--bg-panel);
+  gap: 12px;
+  background: rgba(255, 255, 255, 0.015);
 }
 
-.etm-btn-del {
-  display: flex; align-items: center; gap: 6px;
-  background: transparent;
-  border: 1px solid rgba(242,54,69,0.3);
-  color: var(--trade-loss);
-  padding: 10px 16px;
-  border-radius: 8px;
+.etm-footer-right {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.etm-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 11px 20px;
+  border-radius: 10px;
+  font-size: 13.5px;
   font-weight: 600;
-  font-size: 13px;
   cursor: pointer;
   transition: all 0.2s;
-}
-.etm-btn-del:hover { background: rgba(242,54,69,0.1); border-color: var(--trade-loss); }
-
-.etm-btn-cancel {
-  background: transparent;
-  border: 1px solid var(--border-color);
-  color: #fff;
-  padding: 10px 16px;
-  border-radius: 8px;
-  font-weight: 600;
-  font-size: 13px;
-  cursor: pointer;
-}
-.etm-btn-cancel:hover { background: rgba(255,255,255,0.05); }
-
-.etm-btn-save {
-  display: flex; align-items: center; gap: 6px;
-  background: var(--accent-primary);
+  white-space: nowrap;
   border: 1px solid transparent;
-  color: #fff;
-  padding: 10px 20px;
-  border-radius: 8px;
-  font-weight: 600;
-  font-size: 13px;
-  cursor: pointer;
-  transition: all 0.2s;
+  min-height: 42px;
 }
-.etm-btn-save:hover { filter: brightness(1.1); }
-.etm-btn-save:disabled { opacity: 0.7; cursor: not-allowed; }
 
+.etm-btn.del {
+  background: transparent;
+  border-color: rgba(242, 54, 69, 0.3);
+  color: var(--trade-loss);
+}
+.etm-btn.del:hover {
+  background: rgba(242, 54, 69, 0.1);
+  border-color: var(--trade-loss);
+}
+
+.etm-btn.cancel {
+  background: transparent;
+  border-color: var(--border-color);
+  color: var(--text-primary);
+}
+.etm-btn.cancel:hover {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.etm-btn.save {
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+  color: #fff;
+  box-shadow: 0 4px 14px rgba(41, 98, 255, 0.3);
+}
+.etm-btn.save:hover {
+  filter: brightness(1.12);
+  box-shadow: 0 6px 20px rgba(41, 98, 255, 0.4);
+}
+.etm-btn.save:disabled,
+.etm-btn.del:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  box-shadow: none;
+  filter: none;
+}
+
+/* ── Saving Spinner ── */
+.etm-spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid rgba(255, 255, 255, 0.3);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: etmSpin 0.7s linear infinite;
+  flex-shrink: 0;
+}
+@keyframes etmSpin { to { transform: rotate(360deg); } }
+
+/* ── Success Screen ── */
 .etm-success {
-  padding: 60px 24px;
+  padding: 60px 32px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   text-align: center;
+  gap: 16px;
   animation: etmFadeIn 0.3s ease;
+}
+
+.etm-success-icon {
+  width: 72px;
+  height: 72px;
+  background: rgba(8, 153, 129, 0.15);
+  border: 2px solid var(--trade-profit);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--trade-profit);
+  animation: etmPop 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+/* ── Responsive — Tablet ── */
+@media (max-width: 960px) {
+  .etm-grid-4 {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .etm-grid-3 {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+/* ── Responsive — Mobile ── */
+@media (max-width: 640px) {
+  .etm-overlay {
+    padding: 0;
+    align-items: flex-end;
+  }
+  .etm-modal {
+    max-width: 100%;
+    max-height: 96vh;
+    border-radius: 20px 20px 0 0;
+  }
+  .etm-header {
+    padding: 20px 18px;
+  }
+  .etm-body {
+    padding: 18px;
+  }
+  .etm-section {
+    padding: 18px 16px;
+  }
+  .etm-grid-4,
+  .etm-grid-3,
+  .etm-grid-2 {
+    grid-template-columns: 1fr;
+  }
+  .etm-footer {
+    flex-direction: column;
+    padding: 16px 18px;
+    gap: 10px;
+  }
+  .etm-footer-right {
+    width: 100%;
+  }
+  .etm-btn.del {
+    width: 100%;
+    justify-content: center;
+  }
+  .etm-btn.cancel,
+  .etm-btn.save {
+    flex: 1;
+  }
 }

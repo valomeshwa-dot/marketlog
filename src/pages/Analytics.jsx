@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { useTrades } from '../contexts/TradeContext';
 import { useFundedAccounts } from '../contexts/FundedAccountContext';
+import AccountSelector from '../components/AccountSelector';
 import { 
   AreaChart, Area, BarChart, Bar, PieChart, Pie, Cell, 
   XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
@@ -34,7 +35,13 @@ const Analytics = () => {
       if (dateFilter === 'Last 30 Days') cutoff.setDate(cutoff.getDate() - 30);
       result = result.filter(t => t.date >= cutoff.toISOString().slice(0, 10));
     }
-    if (accountFilter) result = result.filter(t => t.funded_account_id === accountFilter);
+    if (accountFilter) {
+      if (accountFilter === 'personal') {
+        result = result.filter(t => !t.funded_account_id);
+      } else {
+        result = result.filter(t => t.funded_account_id === accountFilter);
+      }
+    }
     if (assetFilter) result = result.filter(t => t.pair === assetFilter);
     if (sessionFilter) result = result.filter(t => t.session === sessionFilter);
     if (strategyFilter) result = result.filter(t => t.strategy === strategyFilter);
@@ -175,11 +182,16 @@ const Analytics = () => {
         <select className="form-select" style={{ minWidth: '140px' }} value={dateFilter} onChange={e => setDateFilter(e.target.value)}>
           {['All', 'Today', 'Last 7 Days', 'Last 30 Days'].map(o => <option key={o} value={o}>{o}</option>)}
         </select>
-        <select className="form-select" style={{ minWidth: '140px' }} value={accountFilter} onChange={e => setAccountFilter(e.target.value)}>
-          <option value="">All Accounts</option>
-          <option value="personal">Personal</option>
-          {accounts.map(a => <option key={a.id} value={a.id}>{a.account_name}</option>)}
-        </select>
+        <div style={{ minWidth: '240px', display: 'inline-block' }}>
+          <AccountSelector
+            value={accountFilter || ''}
+            onChange={setAccountFilter}
+            accounts={accounts}
+            includePersonal={true}
+            allValue=""
+            allLabel="All Accounts"
+          />
+        </div>
         <select className="form-select" style={{ minWidth: '140px' }} value={assetFilter} onChange={e => setAssetFilter(e.target.value)}>
           <option value="">All Pairs</option>
           {[...new Set(trades.map(t=>t.pair).filter(Boolean))].map(a => <option key={a} value={a}>{a}</option>)}

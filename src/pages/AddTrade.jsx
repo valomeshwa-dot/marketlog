@@ -48,7 +48,7 @@ const AddTrade = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { addTrade } = useTrades();
-  const { accounts, syncAccountPnl } = useFundedAccounts();
+  const { accounts } = useFundedAccounts();
   const [loading, setLoading] = useState(false);
   const [showSuccess, setShowSuccess] = useState(false);
 
@@ -152,37 +152,29 @@ const AddTrade = () => {
     }
   }, [formData.risk_percent, formData.funded_account_id, accounts]);
 
-  // ── Auto P&L Calculation ──
-  useEffect(() => {
-    const { result, risk_amount, rr } = formData;
-    const risk = toNum(risk_amount);
+  // ── Derived P&L (computed on every render — no useEffect needed) ──
+  const calcPnl = (() => {
+    const risk = toNum(formData.risk_amount);
+    const rrVal = toNum(formData.rr);
+    const { result } = formData;
+    if (result === 'Pending') return null;
+    if (result === 'Breakeven') return 0;
+    if (risk === null) return null;
+    if (result === 'Win') return rrVal === null ? null : parseFloat((risk * rrVal).toFixed(2));
+    if (result === 'Loss') return parseFloat((-Math.abs(risk)).toFixed(2));
+    return null;
+  })();
 
-    if (result === 'Pending') {
-      setFormData(prev => ({ ...prev, pnl: '' }));
-      return;
-    }
-    if (result === 'Breakeven') {
-      setFormData(prev => ({ ...prev, pnl: '0' }));
-      return;
-    }
-    if (risk === null) {
-      setFormData(prev => ({ ...prev, pnl: '' }));
-      return;
-    }
-    if (result === 'Win') {
-      const rrVal = toNum(rr);
-      if (rrVal === null) {
-        setFormData(prev => ({ ...prev, pnl: '' }));
-        return;
-      }
-      setFormData(prev => ({ ...prev, pnl: (risk * rrVal).toFixed(2) }));
-      return;
-    }
-    if (result === 'Loss') {
-      setFormData(prev => ({ ...prev, pnl: (-Math.abs(risk)).toFixed(2) }));
-      return;
-    }
-  }, [formData.result, formData.risk_amount, formData.rr]);
+  // Helper: format calcPnl for display
+  const pnlDisplay = (() => {
+    const { result, rr } = formData;
+    if (result === 'Pending') return '';
+    if (result === 'Win' && (toNum(rr) === null)) return 'Enter RR';
+    if (calcPnl === null) return '—';
+    if (result === 'Breakeven') return '+$0.00';
+    if (calcPnl >= 0) return `+$${calcPnl.toFixed(2)}`;
+    return `-$${Math.abs(calcPnl).toFixed(2)}`;
+  })();
 
   // ── Handlers ──
   const handleChange = (e) => {
@@ -224,11 +216,11 @@ const AddTrade = () => {
       risk_percent: toNum(formData.risk_percent),
       risk_amount:  toNum(formData.risk_amount),
       rr:           toNum(formData.rr),
-      pnl:          toNum(formData.pnl),
+      pnl:          calcPnl,          // always use the derived value
       funded_account_id: formData.funded_account_id || null,
     };
 
-    const { success, error } = await addTrade(payload, syncAccountPnl);
+    const { success, error } = await addTrade(payload);
 
     if (success) {
       setShowSuccess(true);
@@ -582,7 +574,7 @@ const AddTrade = () => {
               <div className={`custom-input-wrap pnl-wrap ${
                 formData.result === 'Pending' ? '' :
                 formData.result === 'Breakeven' ? 'pnl-neutral' :
-                formData.result === 'Win' ? 'pnl-profit' : 'pnl-loss'
+                calcPnl !== null && calcPnl >= 0 ? 'pnl-profit' : 'pnl-loss'
               }`}>
                 <DollarSign className="custom-input-icon" size={16} />
                 <input
@@ -591,21 +583,9 @@ const AddTrade = () => {
                   className={`custom-input pnl-readonly ${
                     formData.result === 'Pending' ? '' :
                     formData.result === 'Breakeven' ? 'pnl-neutral-text' :
-                    formData.result === 'Win' ? 'pnl-profit-text' : 'pnl-loss-text'
+                    calcPnl !== null && calcPnl >= 0 ? 'pnl-profit-text' : 'pnl-loss-text'
                   }`}
-                  value={
-                    formData.result === 'Pending'
-                      ? ''
-                      : formData.result === 'Win' && (toNum(formData.rr) === null || formData.rr === '')
-                        ? 'Enter RR'
-                        : formData.pnl === '' || formData.pnl === null
-                          ? '—'
-                          : formData.result === 'Breakeven'
-                            ? '+$0.00'
-                            : formData.result === 'Win'
-                              ? `+$${parseFloat(formData.pnl).toFixed(2)}`
-                              : `-$${Math.abs(parseFloat(formData.pnl)).toFixed(2)}`
-                  }
+                  value={pnlDisplay}
                   placeholder="—"
                 />
               </div>
@@ -670,18 +650,7 @@ const AddTrade = () => {
                 formData.result === 'Breakeven' ? '#a0aec0' :
                 'var(--text-secondary)'
             }}>
-              {formData.result === 'Pending'
-                ? '—'
-                : formData.result === 'Win' && (toNum(formData.rr) === null || formData.rr === '')
-                  ? 'Enter RR'
-                  : formData.result === 'Breakeven'
-                    ? '+$0.00'
-                    : formData.pnl === '' || formData.pnl === null
-                      ? '—'
-                      : formData.result === 'Win'
-                        ? `+$${parseFloat(formData.pnl).toFixed(2)}`
-                        : `-$${Math.abs(parseFloat(formData.pnl)).toFixed(2)}`
-              }
+              {pnlDisplay || '—'}
             </span>
           </div>
         </div>

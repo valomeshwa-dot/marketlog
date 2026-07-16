@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import Layout from './components/Layout';
 import Dashboard from './pages/Dashboard';
@@ -11,9 +11,22 @@ import FundedAccounts from './pages/FundedAccounts';
 import PerformanceCenter from './pages/PerformanceCenter';
 import Auth from './pages/Auth';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
-import { TradeProvider } from './contexts/TradeContext';
-import { FundedAccountProvider } from './contexts/FundedAccountContext';
+import { TradeProvider, useTrades } from './contexts/TradeContext';
+import { FundedAccountProvider, useFundedAccounts } from './contexts/FundedAccountContext';
 import './App.css';
+
+const RecalcBridge = ({ children }) => {
+  const { registerRecalc } = useTrades();
+  const { recalcAccountFromTrades } = useFundedAccounts();
+
+  useEffect(() => {
+    if (registerRecalc) {
+      registerRecalc(recalcAccountFromTrades);
+    }
+  }, [registerRecalc, recalcAccountFromTrades]);
+
+  return <>{children}</>;
+};
 
 // Wrap all protected pages in both data providers
 const ProtectedRoute = ({ children }) => {
@@ -22,7 +35,9 @@ const ProtectedRoute = ({ children }) => {
   return (
     <TradeProvider>
       <FundedAccountProvider>
-        {children}
+        <RecalcBridge>
+          {children}
+        </RecalcBridge>
       </FundedAccountProvider>
     </TradeProvider>
   );

@@ -39,6 +39,7 @@ export const useTradeStats = (accountId = 'ALL') => {
 
   const filteredTrades = useMemo(() => {
     if (accountId === 'ALL') return trades;
+    if (accountId === 'personal') return trades.filter(t => !t.funded_account_id);
     return trades.filter(t => t.funded_account_id === accountId);
   }, [trades, accountId]);
 

@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { useTradeStats } from '../hooks/useTradeStats';
 import { useFundedAccounts } from '../contexts/FundedAccountContext';
+import AccountSelector from '../components/AccountSelector';
 import './Dashboard.css';
 
 const fmt = (n, decimals = 2) => Number(n || 0).toLocaleString(undefined, { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
@@ -78,6 +79,20 @@ const Dashboard = () => {
         remainingOverallDD: sumMaxOverallAmt + sumCurrentOverallPnl,
         targetPct: sumStart > 0 ? ((sumTargetAmt / sumStart) * 100).toFixed(1) : 0
       };
+    } else if (selectedAccountId === 'personal') {
+      heroMetrics = {
+        name: 'Personal Portfolio',
+        broker: 'Self Funded',
+        phase: 'Personal',
+        status: 'Active',
+        startBal: 0,
+        currentBalance: totalPnl,
+        targetProgressPct: 0,
+        remainingTarget: 0,
+        remainingDailyDD: 0,
+        remainingOverallDD: 0,
+        targetPct: 0
+      };
     } else {
       const activeAccount = accounts.find(a => a.id === selectedAccountId);
       if (activeAccount) {
@@ -114,7 +129,13 @@ const Dashboard = () => {
   // ── Account Switcher Logic ──
   const handlePrevAccount = () => {
     if (selectedAccountId === 'ALL') {
-      setSelectedAccountId(accounts[accounts.length - 1].id);
+      setSelectedAccountId('personal');
+    } else if (selectedAccountId === 'personal') {
+      if (accounts.length > 0) {
+        setSelectedAccountId(accounts[accounts.length - 1].id);
+      } else {
+        setSelectedAccountId('ALL');
+      }
     } else {
       const idx = accounts.findIndex(a => a.id === selectedAccountId);
       if (idx === 0) setSelectedAccountId('ALL');
@@ -124,11 +145,20 @@ const Dashboard = () => {
 
   const handleNextAccount = () => {
     if (selectedAccountId === 'ALL') {
-      setSelectedAccountId(accounts[0].id);
+      if (accounts.length > 0) {
+        setSelectedAccountId(accounts[0].id);
+      } else {
+        setSelectedAccountId('personal');
+      }
     } else {
       const idx = accounts.findIndex(a => a.id === selectedAccountId);
-      if (idx === accounts.length - 1) setSelectedAccountId('ALL');
-      else setSelectedAccountId(accounts[idx + 1].id);
+      if (idx === accounts.length - 1) {
+        setSelectedAccountId('personal');
+      } else if (selectedAccountId === 'personal') {
+        setSelectedAccountId('ALL');
+      } else {
+        setSelectedAccountId(accounts[idx + 1].id);
+      }
     }
   };
 
@@ -182,16 +212,13 @@ const Dashboard = () => {
           {/* ── Account Switcher ── */}
           <div className="account-switcher-container">
             {accounts.length > 1 && <button className="btn-icon" onClick={handlePrevAccount}><ChevronLeft size={18}/></button>}
-            <div style={{ position: 'relative' }}>
-              <select 
-                value={selectedAccountId} 
-                onChange={e => setSelectedAccountId(e.target.value)}
-                style={{ appearance: 'none', background: 'transparent', border: 'none', color: '#fff', fontSize: '15px', fontWeight: 700, paddingRight: '24px', cursor: 'pointer', outline: 'none' }}
-              >
-                <option value="ALL">All Accounts (Combined)</option>
-                {accounts.map(a => <option key={a.id} value={a.id}>{a.account_name}</option>)}
-              </select>
-              <ChevronDown size={14} style={{ position: 'absolute', right: 0, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none', color: 'var(--text-secondary)' }}/>
+            <div style={{ position: 'relative', width: '280px' }}>
+              <AccountSelector
+                value={selectedAccountId}
+                onChange={setSelectedAccountId}
+                accounts={accounts}
+                includePersonal={true}
+              />
             </div>
             {accounts.length > 1 && <button className="btn-icon" onClick={handleNextAccount}><ChevronRight size={18}/></button>}
           </div>
