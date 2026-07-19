@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useTrades } from '../contexts/TradeContext';
 import { useFundedAccounts } from '../contexts/FundedAccountContext';
+import { calculateRiskAmount, calculateRiskPercent } from '../utils/riskCalc';
 import { 
   Calendar as CalIcon, Clock, ChevronDown, ChevronLeft, ChevronRight, CheckCircle, 
   UploadCloud, Tag, Plus, TrendingUp, TrendingDown, Crosshair, DollarSign, Briefcase, Search
@@ -63,14 +64,16 @@ const AddTrade = () => {
     entry: '',
     stop_loss: '',
     take_profit: '',
-    risk_percent: '',
-    risk_amount: '',
-    rr: '',
+    lot_size: '',
+    brokerage_fee: '0',
     result: 'Pending',
     pnl: '',
     notes: '',
     funded_account_id: new URLSearchParams(location.search).get('account') || '',
   });
+
+  // Separate manual balance state — used when no funded account is selected
+  const [manualBalance, setManualBalance] = useState('');
 
   // UI State
   const [showPairDrop, setShowPairDrop] = useState(false);
@@ -122,46 +125,58 @@ const AddTrade = () => {
     };
   }, []);
 
-  // ── Auto Calculations ──
+  // ── Auto Calculations ──────────────────────────────────────────────────────
+
+  // 1. Auto-calculate RR from Entry / SL / TP
   useEffect(() => {
     const entry = toNum(formData.entry);
     const sl = toNum(formData.stop_loss);
     const tp = toNum(formData.take_profit);
-    
+
     if (entry !== null && sl !== null && tp !== null && entry !== sl) {
-      const risk = Math.abs(entry - sl);
+      const risk   = Math.abs(entry - sl);
       const reward = Math.abs(tp - entry);
       if (risk > 0) {
-        const rr = (reward / risk).toFixed(2);
-        setFormData(prev => ({ ...prev, rr }));
+        setFormData(prev => ({ ...prev, rr: (reward / risk).toFixed(2) }));
       }
-    } else if (formData.entry === '' || formData.stop_loss === '' || formData.take_profit === '') {
-       setFormData(prev => ({ ...prev, rr: '' }));
+    } else if (!formData.entry || !formData.stop_loss || !formData.take_profit) {
+      setFormData(prev => ({ ...prev, rr: '' }));
     }
   }, [formData.entry, formData.stop_loss, formData.take_profit]);
 
-  useEffect(() => {
-    const riskPct = toNum(formData.risk_percent);
-    if (riskPct !== null && formData.funded_account_id) {
-      const acc = accounts.find(a => a.id === formData.funded_account_id);
-      if (acc) {
-        const balance = (Number(acc.starting_balance) || Number(acc.account_size)) + (Number(acc.current_overall_pnl) || 0);
-        const amount = (balance * (riskPct / 100)).toFixed(2);
-        setFormData(prev => ({ ...prev, risk_amount: amount }));
-      }
-    }
-  }, [formData.risk_percent, formData.funded_account_id, accounts]);
+  // 2. Auto-calculate Risk Amount from Entry / SL / Lot Size / Pair
+  const calcRiskAmount = (() => {
+    const entry   = toNum(formData.entry);
+    const sl      = toNum(formData.stop_loss);
+    const lotSize = toNum(formData.lot_size);
+    if (!formData.pair || entry === null || sl === null || lotSize === null || lotSize <= 0) return null;
+    return calculateRiskAmount({ pair: formData.pair, entry, sl, lotSize });
+  })();
 
-  // ── Derived P&L (computed on every render — no useEffect needed) ──
+  // 3. Resolve current account balance for Risk % calc
+  const activeAcc = accounts.find(a => a.id === formData.funded_account_id);
+  const accountBalance = (() => {
+    if (activeAcc) {
+      return (Number(activeAcc.starting_balance) || Number(activeAcc.account_size) || 0)
+           + (Number(activeAcc.current_overall_pnl) || 0);
+    }
+    return toNum(manualBalance) || null;
+  })();
+
+  // 4. Auto-calculate Risk %
+  const calcRiskPercent = calculateRiskPercent(calcRiskAmount, accountBalance);
+
+  // 5. Derived Net P&L (uses calcRiskAmount, never the old manual risk_amount)
   const calcPnl = (() => {
-    const risk = toNum(formData.risk_amount);
-    const rrVal = toNum(formData.rr);
+    const risk      = calcRiskAmount;
+    const rrVal     = toNum(formData.rr);
+    const brokerage = toNum(formData.brokerage_fee) || 0;
     const { result } = formData;
     if (result === 'Pending') return null;
-    if (result === 'Breakeven') return 0;
+    if (result === 'Breakeven') return parseFloat((0 - brokerage).toFixed(2));
     if (risk === null) return null;
-    if (result === 'Win') return rrVal === null ? null : parseFloat((risk * rrVal).toFixed(2));
-    if (result === 'Loss') return parseFloat((-Math.abs(risk)).toFixed(2));
+    if (result === 'Win') return rrVal === null ? null : parseFloat(((risk * rrVal) - brokerage).toFixed(2));
+    if (result === 'Loss') return parseFloat((-Math.abs(risk) - brokerage).toFixed(2));
     return null;
   })();
 
@@ -171,10 +186,12 @@ const AddTrade = () => {
     if (result === 'Pending') return '';
     if (result === 'Win' && (toNum(rr) === null)) return 'Enter RR';
     if (calcPnl === null) return '—';
-    if (result === 'Breakeven') return '+$0.00';
+    if (calcPnl === 0) return '+$0.00';
     if (calcPnl >= 0) return `+$${calcPnl.toFixed(2)}`;
     return `-$${Math.abs(calcPnl).toFixed(2)}`;
   })();
+
+  const fmt2 = (n) => Number(n || 0).toFixed(2);
 
   // ── Handlers ──
   const handleChange = (e) => {
@@ -210,13 +227,15 @@ const AddTrade = () => {
 
     const payload = {
       ...formData,
-      entry:        toNum(formData.entry),
-      stop_loss:    toNum(formData.stop_loss),
-      take_profit:  toNum(formData.take_profit),
-      risk_percent: toNum(formData.risk_percent),
-      risk_amount:  toNum(formData.risk_amount),
-      rr:           toNum(formData.rr),
-      pnl:          calcPnl,          // always use the derived value
+      entry:         toNum(formData.entry),
+      stop_loss:     toNum(formData.stop_loss),
+      take_profit:   toNum(formData.take_profit),
+      lot_size:      toNum(formData.lot_size),
+      risk_amount:   calcRiskAmount,          // always auto-calculated
+      risk_percent:  calcRiskPercent,         // always auto-calculated
+      rr:            toNum(formData.rr),
+      brokerage_fee: toNum(formData.brokerage_fee) || 0,
+      pnl:           calcPnl,                 // always derived
       funded_account_id: formData.funded_account_id || null,
     };
 
@@ -238,8 +257,7 @@ const AddTrade = () => {
   const filteredPairs = SYMBOLS.filter(s => s.pair.toLowerCase().includes(pairSearch.toLowerCase()));
   const filteredStrats = STRATEGIES.filter(s => s.toLowerCase().includes(stratSearch.toLowerCase()));
 
-  // Active account
-  const activeAcc = accounts.find(a => a.id === formData.funded_account_id);
+  // (activeAcc already derived above in auto-calc section)
 
   // Build Calendar Days
   const getDaysInMonth = (month, year) => {
@@ -533,24 +551,83 @@ const AddTrade = () => {
             </div>
           </div>
 
+          {/* Lot Size — the primary input. Risk % and Risk Amount are auto-calculated */}
           <div className="form-row" style={{ marginBottom: '24px' }}>
             <div className="form-group flex-1">
-              <label className="form-label" style={{ fontSize: '12px' }}>Risk %</label>
-              <input type="number" step="any" name="risk_percent" value={formData.risk_percent} onChange={handleChange} className="custom-input" style={{ paddingLeft: '14px' }} placeholder="1.0" />
-            </div>
-            <div className="form-group flex-1">
-              <label className="form-label" style={{ fontSize: '12px' }}>Risk Amount</label>
-              <div className="custom-input-wrap">
-                <DollarSign className="custom-input-icon" size={16} />
-                <input type="number" step="any" name="risk_amount" value={formData.risk_amount} onChange={handleChange} className="custom-input" placeholder="0.00" />
-              </div>
+              <label className="form-label" style={{ fontSize: '12px' }}>Lot Size</label>
+              <input
+                type="number"
+                step="any"
+                name="lot_size"
+                value={formData.lot_size}
+                onChange={handleChange}
+                className="custom-input"
+                style={{ paddingLeft: '14px' }}
+                placeholder="0.01"
+              />
             </div>
           </div>
 
-          <div className="calc-display-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '16px' }}>
+          {/* If no funded account, allow manual balance for Risk % calc */}
+          {!activeAcc && (
+            <div className="form-group" style={{ marginBottom: '24px' }}>
+              <label className="form-label" style={{ fontSize: '12px' }}>Account Balance <span style={{ color: 'var(--text-secondary)', fontWeight: 400 }}>— for Risk % calc</span></label>
+              <div className="custom-input-wrap">
+                <DollarSign className="custom-input-icon" size={16} />
+                <input
+                  type="number"
+                  step="any"
+                  value={manualBalance}
+                  onChange={e => setManualBalance(e.target.value)}
+                  className="custom-input"
+                  placeholder="e.g. 10000"
+                />
+              </div>
+            </div>
+          )}
+
+          {/* Auto-calculated display cards */}
+          <div className="calc-display-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '12px', marginBottom: '24px' }}>
             <div className="calc-display">
-              <span className="calc-label">Calculated RR</span>
+              <span className="calc-label">Risk Amount</span>
+              <span className="calc-val" style={{ color: calcRiskAmount ? 'var(--trade-loss)' : '#fff' }}>
+                {calcRiskAmount !== null ? `$${fmt2(calcRiskAmount)}` : '—'}
+              </span>
+            </div>
+            <div className="calc-display">
+              <span className="calc-label">Risk %</span>
+              <span className="calc-val" style={{ color: calcRiskPercent ? 'var(--trade-loss)' : '#fff' }}>
+                {calcRiskPercent !== null ? `${calcRiskPercent}%` : '—'}
+              </span>
+            </div>
+            <div className="calc-display">
+              <span className="calc-label">RR</span>
               <span className="calc-val">{formData.rr ? `1:${formData.rr}` : '—'}</span>
+            </div>
+            <div className="calc-display" style={{ borderLeftColor: calcPnl !== null && calcPnl >= 0 ? 'var(--trade-profit)' : calcPnl !== null ? 'var(--trade-loss)' : 'var(--accent-primary)' }}>
+              <span className="calc-label">Net P&amp;L</span>
+              <span className="calc-val" style={{ color: calcPnl !== null && calcPnl >= 0 ? 'var(--trade-profit)' : calcPnl !== null ? 'var(--trade-loss)' : '#fff' }}>
+                {pnlDisplay || '—'}
+              </span>
+            </div>
+          </div>
+
+          {/* Brokerage Fee */}
+          <div className="form-row" style={{ marginBottom: '0' }}>
+            <div className="form-group flex-1">
+              <label className="form-label" style={{ fontSize: '12px' }}>Brokerage Fee</label>
+              <div className="custom-input-wrap">
+                <DollarSign className="custom-input-icon" size={16} />
+                <input
+                  type="number"
+                  step="any"
+                  name="brokerage_fee"
+                  value={formData.brokerage_fee}
+                  onChange={handleChange}
+                  className="custom-input"
+                  placeholder="0.00"
+                />
+              </div>
             </div>
           </div>
         </div>
@@ -568,27 +645,6 @@ const AddTrade = () => {
                 <option value="Loss">Loss</option>
                 <option value="Breakeven">Breakeven</option>
               </select>
-            </div>
-            <div className="form-group flex-1">
-              <label className="form-label" style={{ fontSize: '12px' }}>Net P&L ($) <span style={{ color: 'var(--text-secondary)', fontWeight: 400, textTransform: 'none', letterSpacing: 0 }}>— auto</span></label>
-              <div className={`custom-input-wrap pnl-wrap ${
-                formData.result === 'Pending' ? '' :
-                formData.result === 'Breakeven' ? 'pnl-neutral' :
-                calcPnl !== null && calcPnl >= 0 ? 'pnl-profit' : 'pnl-loss'
-              }`}>
-                <DollarSign className="custom-input-icon" size={16} />
-                <input
-                  type="text"
-                  readOnly
-                  className={`custom-input pnl-readonly ${
-                    formData.result === 'Pending' ? '' :
-                    formData.result === 'Breakeven' ? 'pnl-neutral-text' :
-                    calcPnl !== null && calcPnl >= 0 ? 'pnl-profit-text' : 'pnl-loss-text'
-                  }`}
-                  value={pnlDisplay}
-                  placeholder="—"
-                />
-              </div>
             </div>
           </div>
 

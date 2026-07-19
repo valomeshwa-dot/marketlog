@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { useTrades } from '../contexts/TradeContext';
 import { useFundedAccounts } from '../contexts/FundedAccountContext';
+import { calculateRiskAmount, calculateRiskPercent } from '../utils/riskCalc';
 import './EditTradeModal.css';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -27,7 +28,13 @@ const EditTradeModal = ({ trade, onClose }) => {
   const { updateTrade, deleteTrade } = useTrades();
   const { accounts } = useFundedAccounts();
 
-  const [form, setForm] = useState({ ...trade });
+  const [form, setForm] = useState({
+    ...trade,
+    brokerage_fee: trade.brokerage_fee !== undefined && trade.brokerage_fee !== null ? trade.brokerage_fee : 0,
+    // Backward compat: if trade has no lot_size, keep stored risk_amount as-is
+    lot_size: trade.lot_size !== undefined && trade.lot_size !== null ? trade.lot_size : '',
+  });
+  const [manualBalance, setManualBalance] = useState('');
   const [status, setStatus] = useState('idle'); // idle | saving | success | deleting
   const [showAccDrop, setShowAccDrop] = useState(false);
   const [dragOver, setDragOver] = useState(false);
@@ -37,7 +44,7 @@ const EditTradeModal = ({ trade, onClose }) => {
   const accDropRef = useRef(null);
   const modalRef = useRef(null);
 
-  // ── Derived: auto-calculate RR ──
+  // ── 1. Auto-calculate RR from Entry / SL / TP ──
   useEffect(() => {
     const en = toNum(form.entry);
     const sl = toNum(form.stop_loss);
@@ -51,26 +58,52 @@ const EditTradeModal = ({ trade, onClose }) => {
     }
   }, [form.entry, form.stop_loss, form.take_profit]);
 
-  // ── Derived: auto-calculate Net P&L ──
+  // ── 2. Auto-calculate Risk Amount if lot_size is provided ──
+  // Falls back to stored risk_amount for backward compat (trades without lot_size)
+  const calcRiskAmount = (() => {
+    const lotSize = toNum(form.lot_size);
+    const entry   = toNum(form.entry);
+    const sl      = toNum(form.stop_loss);
+    if (form.pair && lotSize !== null && lotSize > 0 && entry !== null && sl !== null) {
+      return calculateRiskAmount({ pair: form.pair, entry, sl, lotSize });
+    }
+    return toNum(form.risk_amount); // backward compat
+  })();
+
+  // ── 3. Resolve account balance ──
+  const activeAcc = accounts.find(a => a.id === form.funded_account_id);
+  const accountBalance = (() => {
+    if (activeAcc) {
+      return (Number(activeAcc.starting_balance) || Number(activeAcc.account_size) || 0)
+           + (Number(activeAcc.current_overall_pnl) || 0);
+    }
+    return toNum(manualBalance) || null;
+  })();
+
+  // ── 4. Auto-calculate Risk % ──
+  const calcRiskPercent = calculateRiskPercent(calcRiskAmount, accountBalance);
+
+  // ── 5. Derived Net P&L ──
   const calcPnl = (() => {
-    const risk = toNum(form.risk_amount);
-    const rrVal = toNum(form.rr);
+    const risk      = calcRiskAmount;
+    const rrVal     = toNum(form.rr);
+    const brokerage = toNum(form.brokerage_fee) || 0;
     const { result } = form;
     if (result === 'Pending') return null;
-    if (result === 'Breakeven') return 0;
+    if (result === 'Breakeven') return parseFloat((0 - brokerage).toFixed(2));
     if (risk === null) return null;
-    if (result === 'Win') return rrVal === null ? null : parseFloat((risk * rrVal).toFixed(2));
-    if (result === 'Loss') return parseFloat((-Math.abs(risk)).toFixed(2));
+    if (result === 'Win') return rrVal === null ? null : parseFloat(((risk * rrVal) - brokerage).toFixed(2));
+    if (result === 'Loss') return parseFloat((-Math.abs(risk) - brokerage).toFixed(2));
     return null;
   })();
 
   const pnlClass = calcPnl === null ? '' : calcPnl > 0 ? 'profit' : calcPnl < 0 ? 'loss' : 'neutral';
   const pnlDisplay = (() => {
     if (form.result === 'Pending') return '—';
-    if (form.result === 'Breakeven') return '+$0.00';
     if (calcPnl === null) return '—';
     return calcPnl >= 0 ? `+$${fmt(calcPnl)}` : `-$${fmt(Math.abs(calcPnl))}`;
   })();
+  const fmt2 = (n) => Number(n || 0).toFixed(2);
 
   // ── Close dropdown on outside click ──
   useEffect(() => {
@@ -140,7 +173,15 @@ const EditTradeModal = ({ trade, onClose }) => {
   // ── Save ──
   const handleSave = async () => {
     setStatus('saving');
-    const payload = { ...form };
+    const lotSize = toNum(form.lot_size);
+    const payload = {
+      ...form,
+      lot_size:      lotSize,
+      // If lot_size provided, store the auto-calculated values; else keep stored values
+      risk_amount:   calcRiskAmount,
+      risk_percent:  calcRiskPercent !== null ? calcRiskPercent : toNum(form.risk_percent),
+      brokerage_fee: toNum(form.brokerage_fee) || 0,
+    };
     // Always use auto-calculated P&L as the source of truth
     if (calcPnl !== null) payload.pnl = calcPnl;
     delete payload.ai_review; // Let backend regenerate
@@ -162,8 +203,7 @@ const EditTradeModal = ({ trade, onClose }) => {
     onClose();
   };
 
-  // ── Active account info ──
-  const activeAcc = accounts.find(a => a.id === form.funded_account_id);
+  // ── Active account info — derived in calc section above ──
 
   return (
     <div className="etm-overlay" onClick={onClose}>
@@ -427,34 +467,21 @@ const EditTradeModal = ({ trade, onClose }) => {
             {/* ═══ SECTION 4: Risk Management ═══ */}
             <div className="etm-section">
               <div className="etm-section-label">Risk Management</div>
-              <div className="etm-grid-3">
+
+              {/* Lot Size — primary input */}
+              <div className="etm-grid-2">
                 <div className="etm-group">
-                  <label className="etm-label">Risk %</label>
+                  <label className="etm-label">Lot Size</label>
                   <input
                     type="number"
                     step="any"
-                    name="risk_percent"
-                    value={form.risk_percent || ''}
+                    name="lot_size"
+                    value={form.lot_size !== undefined && form.lot_size !== null ? form.lot_size : ''}
                     onChange={handleChange}
                     className="etm-input"
-                    placeholder="1.0"
+                    placeholder="0.01"
                     style={{ paddingLeft: '14px' }}
                   />
-                </div>
-                <div className="etm-group">
-                  <label className="etm-label">Risk Amount ($)</label>
-                  <div className="etm-input-wrap">
-                    <DollarSign size={14} className="etm-input-icon" />
-                    <input
-                      type="number"
-                      step="any"
-                      name="risk_amount"
-                      value={form.risk_amount || ''}
-                      onChange={handleChange}
-                      className="etm-input"
-                      placeholder="0.00"
-                    />
-                  </div>
                 </div>
                 <div className="etm-group">
                   <label className="etm-label">RR Ratio</label>
@@ -468,6 +495,58 @@ const EditTradeModal = ({ trade, onClose }) => {
                     placeholder="auto"
                     style={{ paddingLeft: '14px', color: 'var(--accent-primary)', fontWeight: 700 }}
                   />
+                </div>
+              </div>
+
+              {/* If no funded account, allow manual balance for Risk % calc */}
+              {!activeAcc && (
+                <div className="etm-group" style={{ marginTop: '14px' }}>
+                  <label className="etm-label">Account Balance <span style={{ opacity: 0.6, fontWeight: 400 }}>— for Risk % calc</span></label>
+                  <div className="etm-input-wrap">
+                    <DollarSign size={14} className="etm-input-icon" />
+                    <input
+                      type="number"
+                      step="any"
+                      value={manualBalance}
+                      onChange={e => setManualBalance(e.target.value)}
+                      className="etm-input"
+                      placeholder="e.g. 10000"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {/* Auto-calculated read-only cards */}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '10px', marginTop: '16px' }}>
+                {[
+                  { label: 'Risk Amount', val: calcRiskAmount !== null ? `$${fmt2(calcRiskAmount)}` : '—', col: calcRiskAmount ? 'var(--trade-loss)' : '#fff' },
+                  { label: 'Risk %',      val: calcRiskPercent !== null ? `${calcRiskPercent}%` : '—', col: calcRiskPercent ? 'var(--trade-loss)' : '#fff' },
+                  { label: 'RR',          val: form.rr ? `1:${form.rr}` : '—', col: '#fff' },
+                  { label: 'Net P&L',     val: pnlDisplay, col: calcPnl !== null && calcPnl >= 0 ? 'var(--trade-profit)' : calcPnl !== null ? 'var(--trade-loss)' : '#fff' },
+                ].map(({ label, val, col }) => (
+                  <div key={label} style={{ background: 'rgba(255,255,255,0.03)', borderRadius: '8px', padding: '10px 12px', borderLeft: '3px solid var(--accent-primary)' }}>
+                    <div style={{ fontSize: '10px', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.7px', marginBottom: '4px' }}>{label}</div>
+                    <div style={{ fontSize: '14px', fontWeight: 700, color: col }}>{val}</div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Brokerage Fee */}
+              <div className="etm-grid-2" style={{ marginTop: '16px' }}>
+                <div className="etm-group">
+                  <label className="etm-label">Brokerage Fee ($)</label>
+                  <div className="etm-input-wrap">
+                    <DollarSign size={14} className="etm-input-icon" />
+                    <input
+                      type="number"
+                      step="any"
+                      name="brokerage_fee"
+                      value={form.brokerage_fee !== undefined && form.brokerage_fee !== null ? form.brokerage_fee : '0'}
+                      onChange={handleChange}
+                      className="etm-input"
+                      placeholder="0.00"
+                    />
+                  </div>
                 </div>
               </div>
             </div>

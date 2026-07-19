@@ -1,5 +1,6 @@
 export const generateAiReview = async (trade) => {
   const apiKey = import.meta.env.VITE_GEMINI_API_KEY;
+  const brokerage = trade.brokerage_fee !== undefined && trade.brokerage_fee !== null ? trade.brokerage_fee : 0;
   
   const prompt = `
     You are an expert trading psychologist and technical analyst.
@@ -11,15 +12,16 @@ export const generateAiReview = async (trade) => {
     - Strategy: ${trade.strategy || 'None'}
     - Session: ${trade.session || 'None'}
     - Result: ${trade.result}
-    - P&L: $${trade.pnl || 0}
+    - P&L (Net): $${trade.pnl || 0}
     - Risk/Reward: ${trade.rr || 'Unknown'}
     - Notes: ${trade.notes || 'None'}
+    - Brokerage Fee: $${brokerage}
 
     Provide your analysis STRICTLY as a JSON object with the following keys. Do not include markdown formatting or backticks around the JSON.
     {
       "what_went_well": "A short paragraph on what the trader did correctly.",
-      "mistakes": "A short paragraph on potential mistakes or areas for improvement.",
-      "suggestions": "Actionable advice for the next trade.",
+      "mistakes": "A short paragraph on potential mistakes or areas for improvement. If the brokerage fee is high relative to the risk amount or trade size (e.g. eating materially into profitability), make sure to mention that here.",
+      "suggestions": "Actionable advice for the next trade. If the brokerage fee is high relative to the risk amount or trade size, mention here that commission costs are materially affecting profitability (e.g. 'Your average brokerage cost is high relative to your average trade size. Consider reducing overtrading or using a lower-cost broker.').",
       "confidence_score": <number 1-10>,
       "discipline_score": <number 1-10>
     }
@@ -56,6 +58,8 @@ const generateHeuristicReview = (trade) => {
   const isWin = trade.result === 'Win';
   const hasStrategy = !!trade.strategy;
   const hasNotes = !!trade.notes && trade.notes.length > 10;
+  const brokerage = Number(trade.brokerage_fee) || 0;
+  const risk = Number(trade.risk_amount) || 0;
   
   let well = "You executed a trade in the market.";
   let mistakes = "No specific mistakes identified.";
@@ -83,6 +87,12 @@ const generateHeuristicReview = (trade) => {
   } else {
     suggestions += " Try to write more detailed notes during the trade to capture your emotional state.";
     disc -= 1;
+  }
+
+  // Check if brokerage fee is high relative to risk size (e.g. > 5%)
+  if (risk > 0 && (brokerage / risk) > 0.05) {
+    mistakes += " Your commission/brokerage costs are high relative to your risk size, eating into your profits.";
+    suggestions += " Your average brokerage cost is high relative to your average trade size. Consider reducing overtrading or using a lower-cost broker.";
   }
 
   return {
